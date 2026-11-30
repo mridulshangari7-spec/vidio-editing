@@ -1,0 +1,112 @@
+/* Rhino's Gym Manager: DEMO data generator.
+   Everything here is made-up sample data so the owner can see the system working.
+   It is replaced by the gym's real data (import from Settings). */
+window.makeDemo = function(){
+  let seed = 20261130;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const wpick = (items, w) => { let r = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < items.length; i++) { r -= w[i]; if (r <= 0) return items[i]; } return items[0]; };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const addM = (d, n) => { const x = new Date(d); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
+  const id = p => p + Math.random().toString(36).slice(2, 9);
+
+  const plans = [
+    { id: "P1", name: "Monthly", months: 1, price: 1500, pt: false },
+    { id: "P3", name: "Quarterly", months: 3, price: 4000, pt: false },
+    { id: "P6", name: "Half-yearly", months: 6, price: 7500, pt: false },
+    { id: "P12", name: "Yearly", months: 12, price: 13000, pt: false },
+    { id: "PT", name: "Personal training (1 month)", months: 1, price: 5000, pt: true }
+  ];
+  const staff = [
+    { id: "s1", name: "Rohit Sharma", role: "Manager", phone: "9000000101", salary: 25000, payDay: 1, joined: iso(addM(today, -20)), active: true, ptShare: 0 },
+    { id: "s2", name: "Simran Kaur", role: "Front desk", phone: "9000000102", salary: 14000, payDay: 1, joined: iso(addM(today, -14)), active: true, ptShare: 0 },
+    { id: "s3", name: "Arjun Singh", role: "Trainer", phone: "9000000103", salary: 18000, payDay: 5, joined: iso(addM(today, -26)), active: true, ptShare: 40 },
+    { id: "s4", name: "Harpreet Gill", role: "Trainer", phone: "9000000104", salary: 16000, payDay: 5, joined: iso(addM(today, -11)), active: true, ptShare: 40 },
+    { id: "s5", name: "Vikram Mehta", role: "Trainer", phone: "9000000105", salary: 16000, payDay: 5, joined: iso(addM(today, -8)), active: true, ptShare: 40 },
+    { id: "s6", name: "Raju", role: "Housekeeping", phone: "9000000106", salary: 9000, payDay: 7, joined: iso(addM(today, -30)), active: true, ptShare: 0 }
+  ];
+  const first = ["Aman", "Gurpreet", "Simranjit", "Harman", "Jaspreet", "Karan", "Navneet", "Rajveer", "Manpreet", "Sukhdeep", "Arshdeep", "Tanvir", "Ravneet", "Ishaan", "Kabir", "Mehak", "Prabh", "Gagandeep", "Rohan", "Sahil", "Nikhil", "Pooja", "Neha", "Ritika", "Jasleen", "Amrit", "Daljit", "Varun", "Yuvraj", "Ankit", "Kirat", "Diljot", "Ekam", "Mannat", "Sehaj", "Taran", "Vishal", "Anmol", "Harsh", "Lovepreet", "Ramandeep", "Shubham", "Akash", "Bhavna", "Chetan", "Deepak", "Gurleen", "Jatin"];
+  const last = ["Singh", "Kaur", "Sharma", "Gill", "Sandhu", "Dhillon", "Bajwa", "Randhawa", "Arora", "Malhotra", "Kapoor", "Grewal", "Sidhu", "Mann", "Bedi", "Khanna"];
+  const members = [], payments = [], visits = [], expenses = [], salaryPays = [], advances = [], closings = [], audit = [];
+  const collectors = ["s2", "s2", "s2", "s1", "s1"];
+  let pIdx = 0;
+  const pay = (o) => { payments.push(Object.assign({ id: id("p"), void: false, discount: 0, discReason: "", note: "" }, o)); };
+
+  const used = new Set();
+  for (let i = 0; i < 150; i++) {
+    let name; do { name = first[Math.floor(rnd() * first.length)] + " " + pick(last); } while (used.has(name)); used.add(name);
+    const join = addD(today, -Math.floor(10 + rnd() * 370));
+    const plan = wpick(plans.slice(0, 4), [45, 25, 15, 15]);
+    const m = { id: id("m"), code: "RG" + String(101 + i).padStart(3, "0"), name, phone: "90000" + String(10000 + i * 37).slice(0, 5), gender: /Kaur|Simran|Pooja|Neha|Ritika|Jasleen|Mehak|Bhavna|Gurleen|Mannat|Simranjit/.test(name) ? "F" : "M",
+      joined: iso(join), plan: plan.id, start: "", end: "", trainer: null, notes: "" };
+    const quitAfter = rnd() < .16 ? Math.floor(1 + rnd() * 3) : 99;   // some members stop renewing
+    let start = join, n = 0;
+    while (start <= today && n < quitAfter) {
+      const p = n === 0 ? plan : wpick(plans.slice(0, 4), [55, 25, 10, 10]);
+      const end = addD(addM(start, p.months), -1);
+      const paidOn = addD(start, rnd() < .25 ? Math.floor(rnd() * 4) : 0);
+      if (paidOn > today) break;
+      let disc = 0, why = "";
+      if (rnd() < .08) { disc = pick([200, 300, 500]); why = pick(["Festival offer", "Student", "Couple discount"]); }
+      pay({ date: iso(paidOn), memberId: m.id, planId: p.id, from: iso(start), to: iso(end), list: p.price, discount: disc, discReason: why, amount: p.price - disc,
+        mode: wpick(["UPI", "Cash", "Card"], [55, 35, 10]), by: pick(collectors) });
+      m.plan = p.id; m.start = iso(start); m.end = iso(end);
+      start = addD(end, 1); n++;
+    }
+    members.push(m);
+  }
+  /* personal training for some members */
+  const ptTrainers = ["s3", "s4", "s5"];
+  members.filter(m => new Date(m.end) >= today).slice(0, 15).forEach((m, i) => {
+    m.trainer = ptTrainers[i % 3];
+    for (let k = 2; k >= 0; k--) { const s = addM(today, -k); s.setDate(1 + i); if (s > today) continue;
+      pay({ date: iso(s), memberId: m.id, planId: "PT", from: iso(s), to: iso(addD(addM(s, 1), -1)), list: 5000, amount: 5000, mode: wpick(["UPI", "Cash"], [70, 30]), by: pick(collectors), trainer: m.trainer }); }
+  });
+  /* the suspicious bits the system is built to catch */
+  const recent = payments.filter(p => new Date(p.date) >= addD(today, -20) && p.planId !== "PT");
+  if (recent[2]) { recent[2].discount = 2000; recent[2].amount = recent[2].list - 2000; recent[2].discReason = "Known person"; recent[2].by = "s1"; }
+  if (recent[5]) { recent[5].void = true; recent[5].voidReason = "Wrong entry"; recent[5].voidBy = "s1"; recent[5].voidAt = recent[5].date; recent[5].mode = "Cash"; recent[5].by = "s1"; }
+  if (recent[9]) { recent[9].void = true; recent[9].voidReason = "Member cancelled"; recent[9].voidBy = "s1"; recent[9].voidAt = recent[9].date; recent[9].mode = "Cash"; recent[9].by = "s1"; }
+
+  payments.sort((a, b) => a.date.localeCompare(b.date));
+  payments.forEach((p, i) => { p.no = "RG-" + String(i + 1).padStart(4, "0"); });
+
+  /* visits for the last 14 days */
+  for (let d = 13; d >= 0; d--) { const day = addD(today, -d);
+    members.forEach(m => { if (new Date(m.end) >= day && rnd() < .55) visits.push({ id: id("v"), memberId: m.id, date: iso(day), time: `${pick([6, 7, 8, 9, 17, 18, 19, 20])}:${String(Math.floor(rnd() * 60)).padStart(2, "0")}`, by: pick(["s2", "s1"]) }); }); }
+  members.filter(m => new Date(m.end) < addD(today, -5)).slice(0, 3).forEach((m, i) =>   // expired members still coming in
+    visits.push({ id: id("v"), memberId: m.id, date: iso(addD(today, -i - 1)), time: "19:" + (10 + i * 7), by: "s1" }));
+
+  /* expenses: last 3 months */
+  for (let k = 2; k >= 0; k--) { const mo = addM(today, -k); const d = n => { const x = new Date(mo); x.setDate(n); return iso(x); };
+    if (new Date(d(1)) > today) continue;
+    expenses.push({ id: id("e"), date: d(1), cat: "Rent", amount: 45000, mode: "Bank", note: "Building rent", by: "owner" });
+    if (new Date(d(10)) <= today) expenses.push({ id: id("e"), date: d(10), cat: "Electricity", amount: 16000 + Math.round(rnd() * 5000), mode: "Bank", note: "PSPCL bill", by: "owner" });
+    if (new Date(d(12)) <= today) expenses.push({ id: id("e"), date: d(12), cat: "Cleaning & supplies", amount: 2400, mode: "Cash", note: "Phenyl, tissues, mops", by: "s1" });
+    if (new Date(d(18)) <= today) expenses.push({ id: id("e"), date: d(18), cat: "Equipment repair", amount: 3500 + Math.round(rnd() * 4000), mode: "Cash", note: pick(["Treadmill belt", "Cable machine wire", "Bench upholstery"]), by: "s1" });
+    if (new Date(d(20)) <= today) expenses.push({ id: id("e"), date: d(20), cat: "Water", amount: 1800, mode: "Cash", note: "Water cans", by: "s2" });
+    if (new Date(d(22)) <= today) expenses.push({ id: id("e"), date: d(22), cat: "Marketing", amount: 5000, mode: "UPI", note: "Instagram promotion", by: "owner" });
+  }
+  /* salaries: previous months paid, this month due */
+  for (let k = 2; k >= 1; k--) { const mo = addM(today, -k); const ym = iso(mo).slice(0, 7);
+    staff.forEach(s => { const paid = addM(new Date(mo.getFullYear(), mo.getMonth(), s.payDay), 1);
+      if (paid > today) return;
+      const comm = payments.filter(p => p.planId === "PT" && p.trainer === s.id && p.date.slice(0, 7) === ym && !p.void).reduce((a, p) => a + p.amount, 0) * (s.ptShare / 100);
+      salaryPays.push({ id: id("sp"), staffId: s.id, month: ym, base: s.salary, commission: Math.round(comm), advance: 0, deduction: 0, net: s.salary + Math.round(comm), paidOn: iso(paid), mode: "Bank", by: "owner" }); }); }
+  advances.push({ id: id("a"), staffId: "s6", date: iso(addD(today, -9)), amount: 2000, note: "Family function" });
+  advances.push({ id: id("a"), staffId: "s3", date: iso(addD(today, -4)), amount: 5000, note: "Bike repair" });
+
+  /* daily cash closing for the last 10 days (one day missing, one day short) */
+  for (let d = 10; d >= 1; d--) { const day = iso(addD(today, -d)); if (d === 6) continue;
+    const exp = payments.filter(p => p.date === day && p.mode === "Cash" && !p.void).reduce((a, p) => a + p.amount, 0) - expenses.filter(e => e.date === day && e.mode === "Cash").reduce((a, e) => a + e.amount, 0);
+    closings.push({ id: id("c"), date: day, expected: exp, counted: exp, diff: 0, by: "s2", note: "" }); }
+  const sc = closings.filter(c => c.expected >= 3000)[2] || closings.find(c => c.expected >= 1500);   // one day the cash was short
+  if (sc) Object.assign(sc, { counted: sc.expected - 1500, diff: -1500, by: "s1", note: "Change given" });
+
+  audit.push({ ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
+  return { v: 1, demo: true, gym: { name: "Rhino's Gym", phone: "+91 75288 18080", address: "D-Block, Ranjit Avenue, Amritsar" },
+    settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹" },
+    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length };
+};
