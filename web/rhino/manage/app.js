@@ -39,11 +39,58 @@ const ic = (k, st = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 /* ---------- data ---------- */
 let S = null;
-function load(){ try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.v) { S = makeDemo(); save(); } }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Could not save on this device"); } }
+const nextNo = () => "RG-" + String(S.payments.reduce((m, p) => Math.max(m, +(/^RG-(\d+)$/.exec(p.no) || [0, 0])[1]), 0) + 1).padStart(4, "0");
+/* Online mode: the gym's Google Sheet database (Apps Script). Without it, this is the demo that keeps data in this browser. */
+const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.getItem("rgm_api") || ""; } catch (e) {} return a; })();
+const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit"], SYNC_KV = ["settings", "gym", "offers"];
+let snap = { c: {}, kv: {} }, lastPull = 0, busy = false, syncErr = "", pullT = null;
+const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone: "" }, settings: { discountLimit: 500, currency: "₹" }, plans: [], staff: [], members: [], payments: [], visits: [], expenses: [], salaryPays: [], advances: [], closings: [], audit: [], applications: [], offers: [] });
+async function api(action, body = {}){
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, token: sessionStorage.getItem("rgm_tok"), ...body }) });
+  const j = await r.json(); if (j.error === "SESSION_EXPIRED") { endSession(); toast("Please sign in again"); throw new Error(j.error); } return j; }
+function load(){
+  if (API) { try { S = JSON.parse(localStorage.getItem(LIVE)); snap = JSON.parse(localStorage.getItem(SNAP)) || snap; } catch (e) {} if (!S || !S.v) S = emptyState(); lastPull = S._pulled || 0; return; }
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.v) { S = makeDemo(); save(); } }
+function save(noSync){
+  try { if (API) { localStorage.setItem(LIVE, JSON.stringify(S)); localStorage.setItem(SNAP, JSON.stringify(snap)); } else localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Could not save on this device"); }
+  if (API && !noSync && U) { clearTimeout(save.t); save.t = setTimeout(flush, 400); } }
+function pendingOps(){ const ops = []; SYNC_COLS.forEach(c => { const sc = snap.c[c] || {}; (S[c] || []).forEach(r => { if (r && r.id && sc[r.id] !== JSON.stringify(r)) ops.push({ col: c, rec: r }); }); });
+  const kv = {}; if (isOwner()) SYNC_KV.forEach(k => { if (S[k] !== undefined && snap.kv[k] !== JSON.stringify(S[k])) kv[k] = S[k]; }); return { ops, kv }; }
+function putRec(c, rec){ const a = S[c] = S[c] || [], i = a.findIndex(x => x.id === rec.id); if (i >= 0) a[i] = rec; else a.push(rec); (snap.c[c] = snap.c[c] || {})[rec.id] = JSON.stringify(rec); }
+async function flush(){
+  if (!API || !U || busy) return; const { ops, kv } = pendingOps(); if (!ops.length && !Object.keys(kv).length) { syncPill(); return; }
+  busy = true; syncPill();
+  try { const part = ops.slice(0, 80), j = await api("push", { ops: part, kv });
+    if (!j.ok) throw new Error(j.error || "Save failed");
+    part.forEach(o => (snap.c[o.col] = snap.c[o.col] || {})[o.rec.id] = JSON.stringify(o.rec));
+    Object.keys(kv).forEach(k => snap.kv[k] = JSON.stringify(kv[k]));
+    let redraw = false; (j.fixes || []).forEach(f => { putRec(f.col, f.rec); redraw = true; });
+    (j.rejected || []).forEach(x => { if (x.rec) putRec(x.col, x.rec); redraw = true; toast(x.why); });
+    syncErr = ""; busy = false; save(true); if (redraw && !document.querySelector(".sheet")) shell();
+    if (ops.length > part.length) return flush();
+  } catch (e) { busy = false; syncErr = navigator.onLine === false ? "offline" : "error"; clearTimeout(flush.t); flush.t = setTimeout(flush, 15000); }
+  syncPill(); }
+async function pull(full){
+  if (!API || !U) return; try { const j = await api("pull", { since: full ? 0 : Math.max(0, lastPull - 60000) }); if (!j.ok) throw new Error(j.error);
+    const { ops } = pendingOps(), mine = new Set(ops.map(o => o.col + ":" + o.rec.id)); let changed = false;
+    if (full) { S = emptyState(); snap = { c: {}, kv: {} }; mine.clear(); changed = true; }
+    Object.entries(j.data || {}).forEach(([c, rows]) => rows.forEach(r => { if (mine.has(c + ":" + r.id)) return; const cur = (S[c] || []).find(x => x.id === r.id); if (!cur || JSON.stringify(cur) !== JSON.stringify(r)) changed = true; putRec(c, r); }));
+    Object.entries(j.kv || {}).forEach(([k, v]) => { if (JSON.stringify(S[k]) !== JSON.stringify(v)) changed = true; S[k] = v; snap.kv[k] = JSON.stringify(v); });
+    lastPull = S._pulled = j.now; syncErr = ""; save(true); syncPill();
+    if (changed && !document.querySelector(".sheet") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) shell();
+  } catch (e) { if (e.message !== "SESSION_EXPIRED") { syncErr = "offline"; syncPill(); } } }
+function syncPill(){ const el = $("syncpill"); if (!el) return; if (!API) { el.hidden = true; return; }
+  const n = pendingOps().ops.length; el.hidden = false;
+  el.className = "syncpill " + (syncErr ? "bad" : n || busy ? "warn" : "ok");
+  el.textContent = syncErr ? `Offline · ${n} change${n === 1 ? "" : "s"} waiting` : n || busy ? "Saving…" : "Saved online"; }
+function endSession(){ U = null; sessionStorage.removeItem("rgm_user"); sessionStorage.removeItem("rgm_tok"); clearInterval(pullT);
+  if (API) { try { localStorage.removeItem(LIVE); localStorage.removeItem(SNAP); } catch (e) {} S = emptyState(); snap = { c: {}, kv: {} }; lastPull = 0; } login(); }
+function startSync(){ clearInterval(pullT); pullT = setInterval(() => { pull(); flush(); }, 20000); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && U && API) { pull(); flush(); } });
+addEventListener("online", () => { if (U && API) flush(); });
 let U = null;   // signed-in user: {role, staffId, name}
 const isOwner = () => U && U.role === "owner";
-function log(action, detail){ S.audit.push({ ts: Date.now(), who: U ? U.name : "System", role: U ? U.role : "", action, detail }); }
+function log(action, detail){ S.audit.push({ id: uid("l"), ts: Date.now(), who: U ? U.name : "System", role: U ? U.role : "", action, detail }); }
 const staffName = id => id === "owner" ? "Owner" : (S.staff.find(s => s.id === id) || {}).name || "—";
 const member = id => S.members.find(m => m.id === id) || { name: "Deleted member", phone: "" };
 const plan = id => S.plans.find(p => p.id === id) || { name: id, price: 0, months: 1 };
@@ -91,10 +138,15 @@ function login(){
     <div class="seg" id="role"><button data-r="owner" class="on">Owner</button><button data-r="manager">Manager</button><button data-r="desk">Front desk</button></div>
     <input class="pin" id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" aria-label="PIN">
     <button class="btn acc" id="go" style="width:100%;height:48px;margin-top:12px">Sign in</button>
-    <p class="hint">Demo PINs: Owner 0000 · Manager 1111 · Front desk 2222</p></div></div>`;
+    <p class="hint">${API ? "Online · data is saved in the gym's own Google Sheet" : "Demo PINs: Owner 0000 · Manager 1111 · Front desk 2222"}</p></div></div>`;
   let role = "owner";
   $("role").onclick = e => { const b = e.target.closest("button"); if (!b) return; role = b.dataset.r; $("role").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("pin").focus(); };
-  const go = () => { const pin = $("pin").value, st = S.settings;
+  const go = async () => { const pin = $("pin").value, st = S.settings;
+    if (API) { $("go").disabled = true; $("go").textContent = "Signing in…";
+      try { const j = await api("login", { role, pin }); if (!j.ok) { toast(j.error || "Wrong PIN"); $("pin").value = ""; return; }
+        sessionStorage.setItem("rgm_tok", j.token); U = j.user; sessionStorage.setItem("rgm_user", JSON.stringify(U));
+        app.innerHTML = '<div class="login"><div class="box"><h1>Loading the gym&#39;s data…</h1></div></div>'; await pull(true); startSync(); view = isOwner() ? "dash" : "check"; shell(); }
+      catch (e) { toast("No internet. Try again."); } finally { if ($("go")) { $("go").disabled = false; $("go").textContent = "Sign in"; } } return; }
     const ok = role === "owner" ? pin === st.ownerPin : role === "manager" ? pin === st.managerPin : pin === st.deskPin;
     if (!ok) { toast("Wrong PIN"); $("pin").value = ""; return; }
     const sid = role === "owner" ? "owner" : (S.staff.find(s => s.role === (role === "manager" ? "Manager" : "Front desk")) || {}).id || role;
@@ -115,10 +167,12 @@ function shell(){
       <div class="brand"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><small>Manager${S.demo ? ' <span class="demo-tag">DEMO</span>' : ""}</small></div></div>
       <nav class="nav">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1]}${badge(t[0], nA)}</button>`).join("")}</nav>
       <div class="who">${avatar(U.name)}<div><b>${esc(U.name)}</b><span>${U.role === "owner" ? "Owner" : U.role === "manager" ? "Manager" : "Front desk"}</span></div><button id="out">Sign out</button></div></aside>
-    <main class="main" id="main"></main></div>
+    <main class="main" id="main"></main></div><div id="syncpill" class="syncpill" hidden></div>
     <nav class="tabbar">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1].split(" ")[0]}${badge(t[0], nA)}</button>`).join("")}</nav>`;
   app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { view = b.dataset.v; shell(); scrollTo(0, 0); });
-  $("out").onclick = () => { log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); };
+  $("out").onclick = async () => { if (API) { if (pendingOps().ops.length) { await flush(); if (pendingOps().ops.length && !confirm("Some changes are not saved online yet (no internet). Sign out anyway? They will be lost.")) return; } api("logout").catch(() => {}); endSession(); return; }
+    log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); };
+  syncPill();
   ({ dash, members, payments, check, follow, forms, staff, expenses, reports, audit, settings })[view]();
 }
 const top = (t, sub, acts = "") => `<div class="top"><div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="acts">${acts}</div></div>`;
@@ -287,19 +341,20 @@ function collect(memberId){
   $("cmode").onchange = () => $("shw").hidden = $("cmode").value === "Cash"; $("cf").addEventListener("input", () => { $("cf").dataset.touched = 1; upd(); });
   if (memberId) { const m = S.members.find(x => x.id === memberId); if (m && m.plan) $("cp").value = m.plan; }
   upd();
-  $("csave").onclick = () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value), d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
+  $("csave").onclick = async () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value), d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
     if (!m) return toast("Choose a member");
     if (d && !$("cr").value.trim()) return toast("Write the reason for the discount");
-    if (d > lim && !isOwner() && $("cop").value !== S.settings.ownerPin) return toast("Owner PIN needed for this discount");
-    S.seq = (S.seq || S.payments.length) + 1;
-    const pay = { id: uid("p"), no: "RG-" + String(S.seq).padStart(4, "0"), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: p.price - d,
+    if (d > lim && !isOwner()) { const pin = $("cop").value; let ok = false;
+      if (API) { try { ok = (await api("verifyOwnerPin", { pin })).ok; } catch (e) { return toast("No internet: can't check the owner PIN"); } } else ok = pin === S.settings.ownerPin;
+      if (!ok) return toast("Owner PIN needed for this discount"); }
+    const pay = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: p.price - d,
       mode: $("cmode").value, by: U.staffId, note: $("cn").value.trim(), shot: el._shot || "", void: false, trainer: p.pt ? m.trainer : undefined, ts: Date.now() };
     S.payments.push(pay);
     if (!p.pt) { if (!m.start || D(pay.from) <= D(m.end || TODAY) || statusOf(m).k === "expired") m.start = m.start && statusOf(m).k !== "expired" ? m.start : pay.from; m.end = pay.to; m.plan = p.id; }
     log("Fee collected", `${pay.no} · ${m.name} · ${inr(pay.amount)} ${pay.mode}${d ? ` · discount ${inr(d)} (${pay.discReason})` : ""}`);
     save(); el.remove(); receiptSheet(pay.id, true); if (view !== "check") shell(); };
 }
-function shrink(file){ return new Promise(res => { if (!file) return res(""); const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .7)); }; im.src = r.result; }; r.readAsDataURL(file); }); }
+function shrink(file){ return new Promise(res => { if (!file) return res(""); const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); let q = .7, d = c.toDataURL("image/jpeg", q); while (d.length > 44000 && q > .2) { q -= .1; d = c.toDataURL("image/jpeg", q); } if (d.length > 44000) { const c2 = document.createElement("canvas"); c2.width = c.width / 2; c2.height = c.height / 2; c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height); d = c2.toDataURL("image/jpeg", .5); } res(d); }; im.src = r.result; }; r.readAsDataURL(file); }); }
 function receiptText(p){ const m = member(p.memberId);
   return `*Rhino's Gym: payment receipt*\nReceipt: ${p.no}\nDate: ${fmt(p.date)}\nMember: ${m.name} (${m.code || ""})\nPlan: ${plan(p.planId).name}\nValid: ${fmt(p.from)} to ${fmt(p.to)}\nAmount paid: ${inr(p.amount)} (${p.mode})${p.discount ? `\nDiscount: ${inr(p.discount)}` : ""}\nReceived by: ${staffName(p.by)}\n\nIf this does not match what you paid, please call the owner: ${S.gym.phone}`; }
 function receiptSheet(id, fresh){
@@ -381,7 +436,8 @@ function doCheck(id){
 
 /* ---------- FOLLOW-UPS: birthdays, members who stopped coming, expired, renewals ---------- */
 let fTab = "gone";
-const formLink = () => location.href.replace(/[^/]*([?#].*)?$/, "") + "join.html";
+const apiKey = () => (/\/macros\/s\/([^/]+)\/exec/.exec(API) || [])[1] || "";
+const formLink = () => location.href.replace(/[^/]*([?#].*)?$/, "") + "join.html" + (API && !window.RGM_API && apiKey() ? "?k=" + apiKey() : "");
 const first = n => String(n).split(" ")[0];
 function follow(){
   const M = $("main"), gone = notComing(), bd = birthdays(7), exp = S.members.filter(m => { const s = statusOf(m); return s.k === "expired" && s.left > -60; }).sort((a, b) => b.end.localeCompare(a.end)), ren = S.members.filter(m => statusOf(m).k === "expiring").sort((a, b) => a.end.localeCompare(b.end));
@@ -440,7 +496,7 @@ function formSheet(id){
     if (m) Object.assign(m, info); else { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), phone: a.phone, joined: TODAY, plan: p.id, start: "", end: "", trainer: null, notes: "Joined by online form", ...info }; S.members.push(m); }
     if (a.pt) m.trainer = a.pt;
     const from = m.end && D(m.end) >= today() ? iso(addD(D(m.end), 1)) : TODAY, mode = $("am").value, made = [];
-    const mk = (pp, f) => { S.seq = (S.seq || S.payments.length) + 1; const r = { id: uid("p"), no: "RG-" + String(S.seq).padStart(4, "0"), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(addD(addM(D(f), pp.months), -1)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
+    const mk = (pp, f) => { const r = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(addD(addM(D(f), pp.months), -1)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
     const r = mk(p, from); if (!m.start || statusOf(m).k === "expired" || !m.end) m.start = r.from; m.end = r.to; m.plan = p.id;
     if (a.pt) mk(plan("PT"), TODAY);
     Object.assign(a, { status: "approved", by: U.staffId, note: made.map(x => x.no).join(", ") });
@@ -576,7 +632,12 @@ function settings(){
     <div class="card"><h3>Client form & UPI</h3><label class="f">Gym's UPI ID (for the QR on the client form)<input id="upi" value="${esc(S.gym.upi || "")}" placeholder="e.g. rhinosgym@okaxis"><small>Leave empty until the owner gives the real UPI ID</small></label>
       <label class="f">Client form link<input readonly value="${formLink()}" onclick="this.select()"></label><div class="acts" style="margin-top:10px"><button class="btn sm acc" id="saveU">Save</button><a class="btn sm ghost" href="join.html" target="_blank">Open form</a></div></div></div>
   <div class="card" style="margin-top:14px"><h3>Data</h3><p style="color:var(--soft);font-size:13.5px">${S.demo ? "You are looking at <b>demo data</b>. When the gym's real records arrive, import them here (members CSV) or we load them for you." : "Real data."}</p>
-    <div class="acts" style="margin-top:12px"><button class="btn ghost" id="bk">${ic("down")}Download backup</button><label class="btn ghost">Restore backup<input id="rs" type="file" accept=".json" hidden></label><button class="btn ghost" id="tpl">${ic("down")}Members CSV template</button><label class="btn ghost">Import members CSV<input id="imp" type="file" accept=".csv" hidden></label>${S.demo ? '<button class="btn bad" id="clr">Start fresh (remove demo data)</button>' : '<button class="btn ghost" id="dem">Load demo data</button>'}</div></div>`;
+    <div class="acts" style="margin-top:12px"><button class="btn ghost" id="bk">${ic("down")}Download backup</button>${API ? `<label class="btn ghost">Upload backup to online database<input id="rsLive" type="file" accept=".json" hidden></label>` : `<label class="btn ghost">Restore backup<input id="rs" type="file" accept=".json" hidden></label>`}<button class="btn ghost" id="tpl">${ic("down")}Members CSV template</button><label class="btn ghost">Import members CSV<input id="imp" type="file" accept=".csv" hidden></label>${API ? "" : S.demo ? '<button class="btn bad" id="clr">Start fresh (remove demo data)</button>' : '<button class="btn ghost" id="dem">Load demo data</button>'}</div></div>
+  <div class="card" style="margin-top:14px"><h3>Online database <small>${API ? "connected" : "not connected"}</small></h3>
+    ${API ? `<p style="color:var(--soft);font-size:13.5px">Data is saved in the gym's own Google Sheet and is the same on every phone and computer. Receipts can't be edited or deleted there, and staff can't change prices, PINs or salaries.</p>
+      <div class="mrow"><span>Last synced</span><b>${lastPull ? new Date(lastPull).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "—"}</b></div><div class="mrow"><span>Changes waiting to upload</span><b>${pendingOps().ops.length}</b></div>
+      <div class="acts" style="margin-top:12px"><button class="btn ghost" id="syncNow">Sync now</button><button class="btn ghost" id="demoUp">Fill with demo data (testing only)</button>${window.RGM_API ? "" : '<button class="btn ghost" id="disc">Disconnect this device</button>'}</div>`
+    : `<p style="color:var(--soft);font-size:13.5px">Paste the gym's Apps Script web-app link to switch this device from demo to the real online database.</p><label class="f">Web-app link<input id="apiu" placeholder="https://script.google.com/macros/s/…/exec"></label><button class="btn sm acc" id="conn" style="margin-top:10px">Connect</button>`}</div>`;
   M.querySelectorAll("[data-pp],[data-pm],[data-pn]").forEach(i => i.oninput = () => {});
   $("saveP").onclick = () => { S.plans.forEach((p, i) => { const np = +M.querySelector(`[data-pp="${i}"]`).value || p.price, nm = +M.querySelector(`[data-pm="${i}"]`).value || p.months, nn = M.querySelector(`[data-pn="${i}"]`).value.trim() || p.name;
       if (np !== p.price || nm !== p.months || nn !== p.name) log("Plan changed", `${p.name} ${inr(p.price)}/${p.months}mo → ${nn} ${inr(np)}/${nm}mo`); Object.assign(p, { price: np, months: nm, name: nn }); }); save(); toast("Plans saved"); };
@@ -586,7 +647,15 @@ function settings(){
   $("saveO").onclick = () => { S.offers = $("offs").value.split("\n").map(x => x.trim()).filter(Boolean); log("Offers changed", S.offers.length + " offers"); save(); toast("Offers saved"); };
   $("saveU").onclick = () => { S.gym.upi = $("upi").value.trim(); log("UPI ID changed", S.gym.upi || "(removed)"); save(); toast("Saved"); };
   $("bk").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `rhinos-backup-${TODAY}.json`; a.click(); log("Backup downloaded", ""); save(); };
-  $("rs").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v) throw 0; S = d; log("Backup restored", f.name); save(); toast("Restored"); shell(); } catch (_) { toast("Not a valid backup file"); } }); };
+  if ($("conn")) $("conn").onclick = () => { const u = $("apiu").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return toast("Paste the full /exec link");
+    localStorage.setItem("rgm_api", u); sessionStorage.clear(); location.reload(); };
+  if ($("disc")) $("disc").onclick = () => { if (!confirm("Disconnect this device from the online database?")) return; localStorage.removeItem("rgm_api"); localStorage.removeItem(LIVE); localStorage.removeItem(SNAP); sessionStorage.clear(); location.reload(); };
+  if ($("syncNow")) $("syncNow").onclick = async () => { await flush(); await pull(); toast("Synced"); settings(); };
+  const upload = async d => { if (!confirm("This REPLACES all data in the online database. Continue?")) return; (d.audit || []).forEach(a => a.id = a.id || uid("l"));
+    toast("Uploading…"); try { const j = await api("import", { data: d }); if (!j.ok) return toast(j.error || "Upload failed"); await pull(true); toast("Uploaded ✓"); shell(); } catch (e) { toast("Upload failed: " + e.message); } };
+  if ($("demoUp")) $("demoUp").onclick = () => upload(makeDemo());
+  if ($("rsLive")) $("rsLive").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => { try { const d = JSON.parse(t); if (!d.v) throw 0; upload(d); } catch (_) { toast("Not a valid backup file"); } }); };
+  if ($("rs")) $("rs").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v) throw 0; S = d; log("Backup restored", f.name); save(); toast("Restored"); shell(); } catch (_) { toast("Not a valid backup file"); } }); };
   $("tpl").onclick = () => csv("rhinos-members-template.csv", [["Name", "Phone", "Joined (YYYY-MM-DD)", "Plan name", "Valid from (YYYY-MM-DD)", "Valid till (YYYY-MM-DD)", "Amount paid", "Payment mode", "Paid on (YYYY-MM-DD)"], ["Aman Singh", "9876543210", "2026-01-15", "Monthly", "2026-11-15", "2026-12-14", "1500", "UPI", "2026-11-15"]]);
   $("imp").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importCSV); };
   if ($("clr")) $("clr").onclick = () => { if (!confirm("Remove all demo data and start with an empty system?")) return; const keep = { settings: S.settings, plans: S.plans };
@@ -599,7 +668,7 @@ function importCSV(text){
     const ph = String(phone || "").replace(/\D/g, "").slice(-10); let m = S.members.find(x => x.phone === ph && ph);
     const p = S.plans.find(x => x.name.toLowerCase() === String(planName || "").toLowerCase()) || S.plans[0];
     if (!m) { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), name, phone: ph, gender: "M", joined: joined || TODAY, plan: p.id, start: from || "", end: to || "", trainer: null, notes: "Imported" }; S.members.push(m); added++; }
-    if (+amt) { S.seq = (S.seq || S.payments.length) + 1; S.payments.push({ id: uid("p"), no: "RG-" + String(S.seq).padStart(4, "0"), date: paidOn || from || TODAY, memberId: m.id, planId: p.id, from: from || "", to: to || "", list: +amt, discount: 0, discReason: "", amount: +amt, mode: mode || "Cash", by: "owner", note: "Imported", void: false }); pays++;
+    if (+amt) { S.payments.push({ id: uid("p"), no: nextNo(), date: paidOn || from || TODAY, memberId: m.id, planId: p.id, from: from || "", to: to || "", list: +amt, discount: 0, discReason: "", amount: +amt, mode: mode || "Cash", by: "owner", note: "Imported", void: false }); pays++;
       if (!m.end || (to && to > m.end)) { m.end = to; m.start = from; m.plan = p.id; } } });
   log("Imported CSV", `${added} members, ${pays} payments`); save(); toast(`Imported ${added} members and ${pays} payments`); shell();
 }
@@ -607,5 +676,6 @@ function importCSV(text){
 /* ---------- start ---------- */
 load();
 try { U = JSON.parse(sessionStorage.getItem("rgm_user")); } catch (e) {}
-if (U) { view = isOwner() ? "dash" : "check"; shell(); } else login();
+if (U && API && !sessionStorage.getItem("rgm_tok")) U = null;
+if (U) { view = isOwner() ? "dash" : "check"; shell(); if (API) { startSync(); pull(); flush(); } } else login();
 })();

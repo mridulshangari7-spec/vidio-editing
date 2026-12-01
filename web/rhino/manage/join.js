@@ -11,10 +11,11 @@ const D = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, 
 const addM = (d, n) => { const x = new Date(d); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
 const fmt = d => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600); }
-let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!S || !S.v) { S = makeDemo(); }
-const today = new Date(); today.setHours(0, 0, 0, 0);
-const plans = S.plans.filter(p => !p.pt), PT = S.plans.find(p => p.pt), trainers = S.staff.filter(s => s.active && s.role === "Trainer");
-let shot = "", ex = null;
+const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.getItem("rgm_api") || ""; } catch (e) {} return a; })();
+const call = (action, body) => fetch(API, { method: "POST", body: JSON.stringify({ action, ...body }) }).then(r => r.json());
+let S; const today = new Date(); today.setHours(0, 0, 0, 0);
+let plans, PT, trainers, shot = "", ex = null;
+function init(){ plans = S.plans.filter(p => !p.pt); PT = S.plans.find(p => p.pt); trainers = S.staff.filter(s => s.active !== false && s.role === "Trainer"); render(); }
 
 function render(){
   $("j").innerHTML = `<div class="jh"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><span>Membership form${S.demo ? ' · <span class="demo-tag">DEMO</span>' : ""}</span></div></div>
@@ -49,8 +50,11 @@ function render(){
       else $("qr").innerHTML = "The gym's UPI QR will appear here once the gym adds its UPI ID.<br>For now, pay at the desk."; } };
   document.querySelectorAll("[name=pl]").forEach(r => r.onchange = upd); if ($("pt")) $("pt").onchange = upd;
   $("pm").onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; $("pm").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); upd(); };
-  $("sh").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); shot = c.toDataURL("image/jpeg", .7); toast("Screenshot added"); }; im.src = r.result; }; r.readAsDataURL(f); };
-  $("ph").oninput = () => { const v = $("ph").value.replace(/\D/g, ""); $("ph").value = v; ex = v.length === 10 ? S.members.find(m => m.phone === v) : null;
+  $("sh").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); let q = .7; shot = c.toDataURL("image/jpeg", q); while (shot.length > 44000 && q > .2) { q -= .1; shot = c.toDataURL("image/jpeg", q); } if (shot.length > 44000) { const c2 = document.createElement("canvas"); c2.width = c.width / 2; c2.height = c.height / 2; c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height); shot = c2.toDataURL("image/jpeg", .5); } toast("Screenshot added"); }; im.src = r.result; }; r.readAsDataURL(f); };
+  const welcome = () => { $("phs").innerHTML = `<div class="status ok" style="margin-top:8px"><div><b>Welcome back, ${esc(ex.name.split(" ")[0])}!</b><span>Your membership ${ex.end && D(ex.end) >= today ? "is valid till" : "ended on"} ${ex.end ? fmt(D(ex.end)) : "—"}. This form will renew it.</span></div></div>`; };
+  $("ph").oninput = () => { const v = $("ph").value.replace(/\D/g, ""); $("ph").value = v;
+    if (API) { ex = null; $("phs").innerHTML = ""; upd(); if (v.length === 10) call("lookup", { phone: v }).then(j => { if (j.found && $("ph").value === v) { ex = { name: j.firstName, end: j.end }; welcome(); upd(); } }).catch(() => {}); return; }
+    ex = v.length === 10 ? S.members.find(m => m.phone === v) : null;
     if (ex) { $("phs").innerHTML = `<div class="status ok" style="margin-top:8px"><div><b>Welcome back, ${esc(ex.name.split(" ")[0])}!</b><span>Your membership ${ex.end && D(ex.end) >= today ? "is valid till" : "ended on"} ${ex.end ? fmt(D(ex.end)) : "—"}. This form will renew it.</span></div></div>`;
       $("nm").value = ex.name; $("dob").value = ex.dob || ""; $("gd").value = ex.gender || ""; $("ad").value = ex.address || ""; $("em").value = ex.emergency || ""; $("go").value = ex.goal || ""; $("he").value = ex.health || ""; }
     else $("phs").innerHTML = ""; upd(); };
@@ -63,13 +67,20 @@ function render(){
     if (mode === "UPI" && S.gym.upi && !/^\d{12}$/.test(v("utr").replace(/\s/g, "")) && !shot) return toast("Enter the 12-digit UPI reference no. or add the screenshot");
     if (!$("ok1").checked) return toast("Please tick the confirmation box");
     const a = { id: "f" + Date.now().toString(36), ts: Date.now(), kind: ex ? "renew" : "new", name: v("nm"), phone, dob, gender: v("gd"), address: v("ad"), emergency: v("em"), goal: v("go"), health: v("he"), plan: c.p.id, pt: c.pt, payMode: mode === "UPI" && !S.gym.upi ? "Cash at desk" : mode, utr: v("utr"), shot, status: "pending" };
-    let cur2; try { cur2 = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!cur2 || !cur2.v) cur2 = S;
-    (cur2.applications = cur2.applications || []).push(a); cur2.audit.push({ ts: Date.now(), who: a.name, role: "client", action: "Form submitted", detail: `${a.kind === "renew" ? "Renewal" : "New member"} · ${c.p.name} · ${inr(c.total)} · ${a.payMode}` });
-    try { localStorage.setItem(KEY, JSON.stringify(cur2)); } catch (e) { return toast("Could not save. Try a smaller screenshot."); }
-    $("j").innerHTML = `<div class="card done"><div class="tick">✓</div><h2>Form sent</h2><p style="color:var(--soft);margin-top:6px">Thank you, ${esc(a.name.split(" ")[0])}! The gym will confirm your payment and send your receipt on WhatsApp.</p>
+    const doneScreen = () => { $("j").innerHTML = `<div class="card done"><div class="tick">✓</div><h2>Form sent</h2><p style="color:var(--soft);margin-top:6px">Thank you, ${esc(a.name.split(" ")[0])}! The gym will confirm your payment and send your receipt on WhatsApp.</p>
       <div class="sumbox" style="text-align:left"><div><span>Plan</span><b>${esc(c.p.name)}${c.pt ? " + personal trainer" : ""}</b></div><div><span>Valid</span><b>${fmt(c.from)} → ${fmt(c.to)}</b></div><div class="big"><span>Amount</span><b>${inr(c.total)}</b></div></div>
       ${a.payMode !== "UPI" ? `<p style="font-size:13.5px;margin-top:10px">Please pay <b>${inr(c.total)}</b> at the desk and ask for your receipt.</p>` : ""}</div>`; };
+    if (API) { $("send").disabled = true; $("send").textContent = "Sending…";
+      call("apply", { form: a }).then(j => { if (!j.ok) throw new Error(j.error); doneScreen(); })
+        .catch(e => { toast(e.message && e.message !== "Failed to fetch" ? e.message : "Could not send. Check your internet."); $("send").disabled = false; $("send").textContent = "Submit form"; }); return; }
+    let cur2; try { cur2 = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!cur2 || !cur2.v) cur2 = S;
+    (cur2.applications = cur2.applications || []).push(a); cur2.audit.push({ id: "l" + Date.now().toString(36), ts: Date.now(), who: a.name, role: "client", action: "Form submitted", detail: `${a.kind === "renew" ? "Renewal" : "New member"} · ${c.p.name} · ${inr(c.total)} · ${a.payMode}` });
+    try { localStorage.setItem(KEY, JSON.stringify(cur2)); } catch (e) { return toast("Could not save. Try a smaller screenshot."); }
+    doneScreen(); };
   upd();
 }
-render();
+if (API) { $("j").innerHTML = '<div class="card" style="text-align:center;padding:40px">Loading…</div>';
+  call("public", {}).then(j => { if (!j.ok) throw 0; S = { demo: false, gym: j.gym || {}, plans: j.plans || [], staff: (j.trainers || []).map(t => ({ ...t, role: "Trainer", active: true })), members: [] }; init(); })
+    .catch(() => { $("j").innerHTML = '<div class="card" style="text-align:center;padding:40px">Could not load the form. Check your internet and try again.</div>'; }); }
+else { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!S || !S.v) S = makeDemo(); init(); }
 })();
