@@ -29,6 +29,8 @@ const ICON = {
   rep: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   audit: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  form: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   wa: '<path d="M4 20l1.2-4A8 8 0 1 1 8 19Z"/>', print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
   down: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'
@@ -55,6 +57,16 @@ const sum = (a, f) => a.reduce((t, x) => t + (f ? f(x) : x), 0);
 const inRange = (d, a, b) => d >= a && d <= b;
 function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600); }
 const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}?text=${encodeURIComponent(text)}`;
+
+const lastVisit = id => S.visits.reduce((m, v) => v.memberId === id && v.date > m ? v.date : m, "");
+const nextBday = dob => { if (!dob) return null; const t = today(), [, mo, d] = dob.split("-").map(Number); let b = new Date(t.getFullYear(), mo - 1, d); if (b < t) b = new Date(t.getFullYear() + 1, mo - 1, d); return Math.round((b - t) / 864e5); };
+const ageOf = dob => { if (!dob) return ""; const b = D(dob), t = today(); let a = t.getFullYear() - b.getFullYear(); if (t < new Date(t.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
+function birthdays(within){ const out = [];
+  S.members.forEach(m => { const n = nextBday(m.dob); if (n !== null && n <= within) out.push({ who: m, kind: "member", n }); });
+  S.staff.filter(s => s.active).forEach(s => { const n = nextBday(s.dob); if (n !== null && n <= within) out.push({ who: s, kind: "staff", n }); });
+  return out.sort((a, b) => a.n - b.n); }
+function notComing(){ const cut = iso(addD(today(), -7));
+  return S.members.filter(m => ["active", "expiring"].includes(statusOf(m).k)).map(m => ({ m, last: lastVisit(m.id) || m.start })).filter(x => x.last && x.last < cut).sort((a, b) => a.last.localeCompare(b.last)); }
 
 /* ---------- alerts: what the owner should look at ---------- */
 function alerts(){
@@ -93,19 +105,21 @@ function login(){
 
 /* ---------- shell ---------- */
 let view = "dash";
-const TABS = [["dash", "Home", "dash"], ["members", "Members", "members"], ["payments", "Fees & receipts", "pay"], ["check", "Check-in", "check"],
+const TABS = [["dash", "Home", "dash"], ["members", "Members", "members"], ["payments", "Fees & receipts", "pay"], ["check", "Check-in", "check"], ["follow", "Follow-ups", "heart"], ["forms", "Client forms", "form"],
   ["staff", "Staff & salary", "staff", 1], ["expenses", "Expenses", "exp"], ["reports", "Reports", "rep", 1], ["audit", "Audit log", "audit", 1], ["settings", "Settings", "set", 1]];
+function badge(v, nA){ const n = v === "dash" ? nA : v === "forms" ? pendingForms().length : v === "follow" ? birthdays(0).length : 0; return n ? `<span class="badge">${n}</span>` : ""; }
+const pendingForms = () => (S.applications || []).filter(a => a.status === "pending");
 function shell(){
   const tabs = TABS.filter(t => !t[3] || isOwner()), nA = isOwner() ? alerts().length : 0;
   app.innerHTML = `<div class="shell"><aside class="side">
       <div class="brand"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><small>Manager${S.demo ? ' <span class="demo-tag">DEMO</span>' : ""}</small></div></div>
-      <nav class="nav">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1]}${t[0] === "dash" && nA ? `<span class="badge">${nA}</span>` : ""}</button>`).join("")}</nav>
+      <nav class="nav">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1]}${badge(t[0], nA)}</button>`).join("")}</nav>
       <div class="who">${avatar(U.name)}<div><b>${esc(U.name)}</b><span>${U.role === "owner" ? "Owner" : U.role === "manager" ? "Manager" : "Front desk"}</span></div><button id="out">Sign out</button></div></aside>
     <main class="main" id="main"></main></div>
-    <nav class="tabbar">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1].split(" ")[0]}${t[0] === "dash" && nA ? `<span class="badge">${nA}</span>` : ""}</button>`).join("")}</nav>`;
+    <nav class="tabbar">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1].split(" ")[0]}${badge(t[0], nA)}</button>`).join("")}</nav>`;
   app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { view = b.dataset.v; shell(); scrollTo(0, 0); });
   $("out").onclick = () => { log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); };
-  ({ dash, members, payments, check, staff, expenses, reports, audit, settings })[view]();
+  ({ dash, members, payments, check, follow, forms, staff, expenses, reports, audit, settings })[view]();
 }
 const top = (t, sub, acts = "") => `<div class="top"><div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="acts">${acts}</div></div>`;
 
@@ -129,7 +143,7 @@ function dash(){
   `<div class="kpis">
     <div class="kpi dark"><span>Collected today</span><b class="num">${inr(todayIn)}</b><small>${lp.filter(p => p.date === TODAY).length} receipts</small></div>
     <div class="kpi"><span>This month</span><b class="num">${inr(monthIn)}</b><small>Last month ${inr(lastIn)}</small></div>
-    <div class="kpi ${net < 0 ? "bad" : "ok"}"><span>Profit this month</span><b class="num">${inr(net)}</b><small>after ${inr(expM)} expenses, ${inr(salPaidM)} salary</small></div>
+    <div class="kpi ${net < 0 ? "bad" : "ok"}"><span>Profit this month so far</span><b class="num">${inr(net)}</b><small>after ${inr(expM)} expenses, ${inr(salPaidM)} salary</small></div>
     <div class="kpi ${A.length ? "bad" : "ok"}"><span>Alerts</span><b>${A.length}</b><small>last 30 days</small></div>
     <div class="kpi"><span>Active members</span><b>${act.length}</b><small>${S.members.length} on record</small></div>
     <div class="kpi"><span>Renewals in 7 days</span><b>${expiring.length}</b><small>${inr(sum(expiring, m => plan(m.plan).price))} expected</small></div>
@@ -146,16 +160,26 @@ function dash(){
       </div>
     </div>
   </div>
+  <div class="card" style="margin-top:14px"><h3>Reminders <small>today</small></h3>${reminders().map(r => `<div class="al ${r.lvl}" ${r.go ? `data-go="${r.go}" style="cursor:pointer"` : ""}><i>${r.i}</i><div><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div></div>`).join("") || '<p class="empty">Nothing pending ✓</p>'}</div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>Renewals due <small>next 7 days</small></h3>${memberRows(expiring.sort((a, b) => a.end.localeCompare(b.end)).slice(0, 8), true)}</div>
     <div class="card"><h3>Salary schedule <small>upcoming payouts</small></h3>${due.map(x => `<div class="mrow"><span>${esc(x.s.name)} · ${esc(x.s.role)}</span><b class="num">${inr(x.net)} on ${fmtS(x.payOn)}</b></div>`).join("") || '<p class="empty">Nothing due</p>'}</div>
   </div>`;
   bindCommon(M); $("qCollect").onclick = () => collect();
 }
+function reminders(){ const out = [], f = pendingForms(), b = birthdays(0), nc = notComing();
+  if (f.length) out.push({ lvl: "warn", i: "✎", t: `${f.length} new client form${f.length > 1 ? "s" : ""} to check`, s: f.map(a => a.name).join(", ") + ". Check the payment, then approve", go: "forms" });
+  if (b.length) out.push({ lvl: "ok", i: "🎂", t: `Birthday today: ${b.map(x => x.who.name).join(", ")}`, s: "Send a wish on WhatsApp from Follow-ups", go: "follow" });
+  if (isOwner()) salaryDue().filter(x => x.payOn <= iso(addD(today(), 3))).forEach(x => out.push({ lvl: x.payOn < TODAY ? "bad" : "warn", i: "₹", t: `Salary ${x.payOn < TODAY ? "overdue" : x.payOn === TODAY ? "due today" : "due " + fmtS(x.payOn)}: ${x.s.name} ${inr(x.net)}`, s: `${x.s.role} · for ${new Date(x.ym + "-01").toLocaleDateString("en-IN", { month: "long" })}`, go: "staff" }));
+  if (nc.length) out.push({ lvl: "warn", i: "↺", t: `${nc.length} paid members have not come for 7+ days`, s: "Message them with an offer to bring them back", go: "follow" });
+  const cashToday = sum(S.payments.filter(p => p.date === TODAY && p.mode === "Cash" && !p.void), p => p.amount);
+  if (cashToday && !S.closings.some(c => c.date === TODAY)) out.push({ lvl: "warn", i: "₹", t: `Close today's cash (${inr(cashToday)} cash today)`, s: "Count the drawer at the end of the day", go: "payments" });
+  return out; }
 function deskDash(M){
   const mine = live().filter(p => p.date === TODAY && p.by === U.staffId), exp = S.members.filter(m => statusOf(m).k === "expiring").sort((a, b) => a.end.localeCompare(b.end));
   M.innerHTML = top(`Hi ${esc(U.name.split(" ")[0])}`, "Today at the desk", `<button class="btn acc" id="qc">${ic("plus")}Collect fee</button>`) +
   `<div class="kpis"><div class="kpi dark"><span>You collected today</span><b class="num">${inr(sum(mine, p => p.amount))}</b><small>${mine.length} receipts</small></div><div class="kpi"><span>Cash with you</span><b class="num">${inr(sum(mine.filter(p => p.mode === "Cash"), p => p.amount))}</b><small>count at day end</small></div><div class="kpi"><span>Visits today</span><b>${S.visits.filter(v => v.date === TODAY).length}</b></div><div class="kpi"><span>Renewals due</span><b>${exp.length}</b><small>next 7 days</small></div></div>
+  <div class="card" style="margin-bottom:14px"><h3>Reminders</h3>${reminders().map(r => `<div class="al ${r.lvl}" ${r.go ? `data-go="${r.go}" style="cursor:pointer"` : ""}><i>${r.i}</i><div><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div></div>`).join("") || '<p class="empty">Nothing pending ✓</p>'}</div>
   <div class="card"><h3>Call these members <small>membership ending soon</small></h3>${memberRows(exp, true)}</div>`;
   bindCommon(M); $("qc").onclick = () => collect();
 }
@@ -177,6 +201,7 @@ function salaryDue(){ const out = [];
       if (S.salaryPays.some(p => p.staffId === s.id && p.month === ym)) continue;
       if (D(s.joined) > new Date(mo.getFullYear(), mo.getMonth() + 1, 0)) continue;
       const payOn = iso(new Date(mo.getFullYear(), mo.getMonth() + 1, s.payDay));
+      if (payOn > iso(addD(today(), 10))) continue;   // only payouts coming up in the next 10 days
       const adv = sum(S.advances.filter(a => a.staffId === s.id && !a.recovered), a => a.amount), comm = commissionFor(s, ym);
       out.push({ s, ym, payOn, base: s.salary, comm, adv, net: s.salary + comm - adv }); } });
   return out.sort((a, b) => a.payOn.localeCompare(b.payOn)); }
@@ -206,7 +231,7 @@ function memberSheet(id){
   const pays = S.payments.filter(p => p.memberId === id).sort((a, b) => b.date.localeCompare(a.date)), vis = S.visits.filter(v => v.memberId === id);
   const el = sheet(`<h2><span class="person">${avatar(m.name)}<span>${esc(m.name)}<small style="display:block;font-size:12.5px;color:var(--faint);font-weight:500">${esc(m.code)} · ${esc(m.phone)}</small></span></span><button class="x" data-x>✕</button></h2>
     <div class="status ${s.c || "warn"}"><div><b>${s.k === "expired" ? "Membership expired" : s.k === "none" ? "No membership" : "Membership active"}</b><span>${esc(plan(m.plan).name)} · ${fmt(m.start)} → ${fmt(m.end)}</span></div></div>
-    <div class="card" style="margin-top:12px"><div class="mrow"><span>Joined</span><b>${fmt(m.joined)}</b></div><div class="mrow"><span>Total paid</span><b class="num">${inr(sum(pays.filter(p => !p.void), p => p.amount))}</b></div>
+    <div class="card" style="margin-top:12px"><div class="mrow"><span>Joined</span><b>${fmt(m.joined)}</b></div>${m.dob ? `<div class="mrow"><span>Birthday</span><b>${D(m.dob).toLocaleDateString("en-IN", { day: "numeric", month: "long" })} · age ${ageOf(m.dob)}${nextBday(m.dob) === 0 ? " 🎂 today" : ""}</b></div>` : ""}<div class="mrow"><span>Last visit</span><b>${lastVisit(m.id) ? fmt(lastVisit(m.id)) : "—"}</b></div>${m.goal ? `<div class="mrow"><span>Goal</span><b>${esc(m.goal)}</b></div>` : ""}${m.health ? `<div class="mrow"><span>Health</span><b style="color:var(--bad)">${esc(m.health)}</b></div>` : ""}${m.address ? `<div class="mrow"><span>Address</span><b>${esc(m.address)}</b></div>` : ""}${m.emergency ? `<div class="mrow"><span>Emergency contact</span><b>${esc(m.emergency)}</b></div>` : ""}<div class="mrow"><span>Total paid</span><b class="num">${inr(sum(pays.filter(p => !p.void), p => p.amount))}</b></div>
       <div class="mrow"><span>Visits (last 14 days)</span><b>${vis.filter(v => v.date >= iso(addD(today(), -14))).length}</b></div><div class="mrow"><span>Personal trainer</span><b>${m.trainer ? esc(staffName(m.trainer)) : "—"}</b></div>${m.notes ? `<div class="mrow"><span>Notes</span><b>${esc(m.notes)}</b></div>` : ""}</div>
     <div class="card" style="margin-top:12px"><h3>Payment history <small>${pays.length} receipts</small></h3>${pays.length ? `<div class="tw"><table><tbody>${pays.map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.date)} · ${esc(staffName(p.by))}</span></td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.from)} → ${fmtS(p.to)}</span></td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No payments yet</p>'}</div>
     <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, s.k === "expired" ? `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership ended on ${fmt(m.end)}. Renew today and keep your streak going! 💪` : `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership is valid till ${fmt(m.end)}. See you at the gym! 💪`)}">${ic("wa")}WhatsApp</a>
@@ -219,14 +244,18 @@ function memberForm(id){
     <label class="f">Full name<input id="fn" value="${esc(m?.name || "")}" autocomplete="off"></label>
     <div class="two"><label class="f">Phone<input id="fp" inputmode="tel" value="${esc(m?.phone || "")}"></label><label class="f">Gender<select id="fg"><option value="M">Male</option><option value="F" ${m?.gender === "F" ? "selected" : ""}>Female</option></select></label></div>
     <label class="f">Personal trainer (optional)<select id="ft"><option value="">None</option>${S.staff.filter(s => s.role === "Trainer").map(s => `<option value="${s.id}" ${m?.trainer === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+    <div class="two"><label class="f">Date of birth<input id="fdob" type="date" value="${esc(m?.dob || "")}"></label><label class="f">Emergency contact<input id="fem" inputmode="tel" value="${esc(m?.emergency || "")}"></label></div>
+    <label class="f">Address<input id="fad" value="${esc(m?.address || "")}"></label>
+    <div class="two"><label class="f">Goal<select id="fgo">${["", "Weight loss", "Muscle gain", "General fitness", "Strength", "Sports"].map(g => `<option ${m?.goal === g ? "selected" : ""}>${g}</option>`).join("")}</select></label><label class="f">Health issues<input id="fhe" value="${esc(m?.health || "")}" placeholder="e.g. knee pain, BP"></label></div>
     <label class="f">Notes<textarea id="fnote">${esc(m?.notes || "")}</textarea></label>
     <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="fsave">${m ? "Save" : "Save & collect fee"}</button></div>`);
   $("fsave").onclick = () => { const name = $("fn").value.trim(), phone = $("fp").value.replace(/\D/g, "").slice(-10);
+    const extra = () => ({ dob: $("fdob").value, emergency: $("fem").value.trim(), address: $("fad").value.trim(), goal: $("fgo").value, health: $("fhe").value.trim() });
     if (!name) return toast("Enter the name"); if (phone.length !== 10) return toast("Enter a 10-digit phone number");
     if (!m && S.members.some(x => x.phone === phone)) return toast("A member with this phone already exists");
-    if (m) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
+    if (m) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
     const code = "RG" + String(101 + S.members.length).padStart(3, "0");
-    const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "P1", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim() };
+    const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "P1", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() };
     S.members.push(nm); log("Member added", `${code} ${name}`); save(); el.remove(); collect(nm.id); };
 }
 
@@ -242,6 +271,7 @@ function collect(memberId){
     <label class="f" id="crw" hidden>Reason for discount<input id="cr" placeholder="e.g. Festival offer, student"></label>
     <label class="f" id="cow" hidden>Owner PIN (discount above ${inr(lim)})<input id="cop" type="password" inputmode="numeric" maxlength="4"></label>
     <label class="f">Note (optional)<input id="cn" placeholder="e.g. UPI ref no."></label>
+    <label class="f" id="shw">Payment screenshot (optional)<input id="csh" type="file" accept="image/*"><small>Attach the UPI screenshot so the owner can match it with the bank</small></label>
     <div class="sumbox"><div><span>Plan price</span><b id="s1"></b></div><div><span>Discount</span><b id="s2"></b></div><div class="big"><span>To collect</span><b id="s3"></b></div></div>
     <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="csave">Save & make receipt</button></div>`);
   const upd = () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value);
@@ -252,7 +282,9 @@ function collect(memberId){
     const d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
     $("crw").hidden = !d; $("cow").hidden = !(d > lim && !isOwner());
     $("s1").textContent = inr(p.price); $("s2").textContent = d ? "− " + inr(d) : "—"; $("s3").textContent = inr(p.price - d); };
-  ["cm", "cp", "cd"].forEach(i => $(i).addEventListener("input", upd)); $("cf").addEventListener("input", () => { $("cf").dataset.touched = 1; upd(); });
+  ["cm", "cp", "cd"].forEach(i => $(i).addEventListener("input", upd));
+  $("csh").onchange = e => shrink(e.target.files[0]).then(d => { el._shot = d; toast("Screenshot attached"); });
+  $("cmode").onchange = () => $("shw").hidden = $("cmode").value === "Cash"; $("cf").addEventListener("input", () => { $("cf").dataset.touched = 1; upd(); });
   if (memberId) { const m = S.members.find(x => x.id === memberId); if (m && m.plan) $("cp").value = m.plan; }
   upd();
   $("csave").onclick = () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value), d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
@@ -261,19 +293,20 @@ function collect(memberId){
     if (d > lim && !isOwner() && $("cop").value !== S.settings.ownerPin) return toast("Owner PIN needed for this discount");
     S.seq = (S.seq || S.payments.length) + 1;
     const pay = { id: uid("p"), no: "RG-" + String(S.seq).padStart(4, "0"), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: p.price - d,
-      mode: $("cmode").value, by: U.staffId, note: $("cn").value.trim(), void: false, trainer: p.pt ? m.trainer : undefined, ts: Date.now() };
+      mode: $("cmode").value, by: U.staffId, note: $("cn").value.trim(), shot: el._shot || "", void: false, trainer: p.pt ? m.trainer : undefined, ts: Date.now() };
     S.payments.push(pay);
     if (!p.pt) { if (!m.start || D(pay.from) <= D(m.end || TODAY) || statusOf(m).k === "expired") m.start = m.start && statusOf(m).k !== "expired" ? m.start : pay.from; m.end = pay.to; m.plan = p.id; }
     log("Fee collected", `${pay.no} · ${m.name} · ${inr(pay.amount)} ${pay.mode}${d ? ` · discount ${inr(d)} (${pay.discReason})` : ""}`);
     save(); el.remove(); receiptSheet(pay.id, true); if (view !== "check") shell(); };
 }
+function shrink(file){ return new Promise(res => { if (!file) return res(""); const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .7)); }; im.src = r.result; }; r.readAsDataURL(file); }); }
 function receiptText(p){ const m = member(p.memberId);
   return `*Rhino's Gym: payment receipt*\nReceipt: ${p.no}\nDate: ${fmt(p.date)}\nMember: ${m.name} (${m.code || ""})\nPlan: ${plan(p.planId).name}\nValid: ${fmt(p.from)} to ${fmt(p.to)}\nAmount paid: ${inr(p.amount)} (${p.mode})${p.discount ? `\nDiscount: ${inr(p.discount)}` : ""}\nReceived by: ${staffName(p.by)}\n\nIf this does not match what you paid, please call the owner: ${S.gym.phone}`; }
 function receiptSheet(id, fresh){
   const p = S.payments.find(x => x.id === id); if (!p) return; const m = member(p.memberId);
   const el = sheet(`<h2>${fresh ? "Payment saved ✓" : "Receipt"}<button class="x" data-x>✕</button></h2>
     <div class="receipt">${p.void ? '<span class="stamp">CANCELLED</span>' : ""}<div class="rn">${esc(p.no)} · ${fmt(p.date)}</div><div class="amt num">${inr(p.amount)}</div><div>${esc(m.name)} <span style="color:var(--faint)">· ${esc(m.code || "")}</span></div>
-      <dl><dt>Plan</dt><dd>${esc(plan(p.planId).name)}</dd><dt>Valid</dt><dd>${fmt(p.from)} → ${fmt(p.to)}</dd><dt>Mode</dt><dd>${esc(p.mode)}</dd>${p.discount ? `<dt>Discount</dt><dd>${inr(p.discount)} · ${esc(p.discReason)}</dd>` : ""}<dt>Received by</dt><dd>${esc(staffName(p.by))}</dd>${p.note ? `<dt>Note</dt><dd>${esc(p.note)}</dd>` : ""}
+      <dl><dt>Plan</dt><dd>${esc(plan(p.planId).name)}</dd><dt>Valid</dt><dd>${fmt(p.from)} → ${fmt(p.to)}</dd><dt>Mode</dt><dd>${esc(p.mode)}</dd>${p.discount ? `<dt>Discount</dt><dd>${inr(p.discount)} · ${esc(p.discReason)}</dd>` : ""}<dt>Received by</dt><dd>${esc(staffName(p.by))}</dd>${p.note ? `<dt>Note</dt><dd>${esc(p.note)}</dd>` : ""}${p.shot ? `<dt>Screenshot</dt><dd><a href="${p.shot}" target="_blank"><img src="${p.shot}" alt="Payment screenshot" style="max-width:120px;border-radius:8px;border:1px solid var(--hair)"></a></dd>` : ""}
       ${p.void ? `<dt>Cancelled by</dt><dd>${esc(staffName(p.voidBy))}</dd><dt>Reason</dt><dd>${esc(p.voidReason)}</dd>` : ""}</dl></div>
     ${fresh ? `<p style="margin-top:14px;font-size:13px;color:var(--soft)">Send the receipt to the member now. It has the owner's number, so the member can check that the payment reached the gym.</p>` : ""}
     <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, receiptText(p))}">${ic("wa")}Send to member</a>${!p.void ? `<button class="btn ghost" id="rv">Cancel receipt</button>` : ""}</div>`);
@@ -344,6 +377,74 @@ function doCheck(id){
   $("cout").innerHTML = s.k === "expired" || s.k === "none" ? `<div class="checkres" style="background:var(--badbg);color:var(--bad)">✕ ${esc(m.name)}: fee not paid<br><span style="font-size:13px;font-weight:500;color:var(--soft)">Membership ended ${fmt(m.end)}. Collect the fee before training. The owner can see this visit.</span><br><button class="btn bad" id="cfee" style="margin-top:10px">Collect fee now</button></div>`
     : `<div class="checkres" style="background:var(--okbg);color:var(--ok)">✓ Welcome, ${esc(m.name.split(" ")[0])}!<br><span style="font-size:13px;font-weight:500;color:var(--soft)">${s.t}</span></div>`;
   if ($("cfee")) $("cfee").onclick = () => collect(id);
+}
+
+/* ---------- FOLLOW-UPS: birthdays, members who stopped coming, expired, renewals ---------- */
+let fTab = "gone";
+const formLink = () => location.href.replace(/[^/]*([?#].*)?$/, "") + "join.html";
+const first = n => String(n).split(" ")[0];
+function follow(){
+  const M = $("main"), gone = notComing(), bd = birthdays(7), exp = S.members.filter(m => { const s = statusOf(m); return s.k === "expired" && s.left > -60; }).sort((a, b) => b.end.localeCompare(a.end)), ren = S.members.filter(m => statusOf(m).k === "expiring").sort((a, b) => a.end.localeCompare(b.end));
+  const offers = S.offers && S.offers.length ? S.offers : ["Come back this week and get a special discount"];
+  M.innerHTML = top("Follow-ups", "Bring members back, wish birthdays, remind renewals. One tap opens WhatsApp with the message ready.") +
+  `<div class="bar"><div class="chips" id="ft">${[["gone", "Stopped coming", gone.length], ["bday", "Birthdays", bd.length], ["exp", "Expired", exp.length], ["ren", "Renewals due", ren.length]].map(([k, t, n]) => `<button data-f="${k}" class="${fTab === k ? "on" : ""}">${t} ${n}</button>`).join("")}</div>
+    ${fTab === "gone" || fTab === "exp" ? `<select id="off" class="btn ghost sm" style="max-width:100%">${offers.map((o, i) => `<option value="${i}">Offer: ${esc(o)}</option>`).join("")}</select>` : ""}</div>
+  <div class="card" id="flist"></div>`;
+  const off = () => offers[$("off") ? +$("off").value : 0];
+  const msg = (kind, m, extra) => kind === "gone" ? `Hi ${first(m.name)}, we missed you at Rhino's Gym! 💔 You haven't come since ${fmt(extra)} and your streak is broken.\n\nSpecial offer for you: ${off()}.\n\nSee you at the gym! 💪`
+    : kind === "bday" ? `Happy birthday ${first(m.name)}! 🎂🎉\nWishing you a strong, healthy year ahead.\n\nFrom all of us at Rhino's Gym 💪`
+    : kind === "exp" ? `Hi ${first(m.name)}, your Rhino's Gym membership ended on ${fmt(m.end)}.\n\n${off()}.\n\nRenew today and get back on track! 💪`
+    : `Hi ${first(m.name)}, your Rhino's Gym membership ends on ${fmt(m.end)}. Renew before it ends so your training doesn't break. 💪`;
+  const row = (m, sub, kind, extra, isStaff) => { const c = m.contacted && m.contacted.kind === kind && m.contacted.date >= iso(addD(today(), -7)) ? m.contacted.date : "";
+    return `<tr><td><div class="person ${isStaff ? "" : "click"}" ${isStaff ? "" : `data-m="${m.id}"`}>${avatar(m.name)}<div><b>${esc(m.name)}${isStaff ? ' <span class="tag">Staff</span>' : ""}</b><span>${sub}</span></div></div></td>
+      <td class="r">${c ? `<span class="tag ok">Sent ${fmtS(c)}</span> ` : ""}<a class="btn sm wa" target="_blank" rel="noopener" data-k="${kind}" data-id="${m.id}" data-x2="${esc(extra || "")}" href="#">${ic("wa")}WhatsApp</a></td></tr>`; };
+  const draw = () => { if (!$("flist")) return; let rows = "";
+    if (fTab === "gone") rows = gone.map(x => row(x.m, `${lastVisit(x.m.id) ? "Last came " + fmtS(x.last) : "No visit since " + fmtS(x.last)} · ${daysBetween(x.last, TODAY)} days ago · paid till ${fmt(x.m.end)}`, "gone", x.last)).join("");
+    if (fTab === "bday") rows = bd.map(x => row(x.who, `${x.n === 0 ? "🎂 Today" : x.n === 1 ? "Tomorrow" : "In " + x.n + " days"} · turns ${ageOf(x.who.dob) + (x.n === 0 ? 0 : 1)}`, "bday", "", x.kind === "staff")).join("");
+    if (fTab === "exp") rows = exp.map(m => row(m, `Ended ${fmtS(m.end)} · ${esc(plan(m.plan).name)} · last came ${lastVisit(m.id) ? fmtS(lastVisit(m.id)) : "—"}`, "exp")).join("");
+    if (fTab === "ren") rows = ren.map(m => row(m, `Ends ${fmtS(m.end)} · ${esc(plan(m.plan).name)}`, "ren")).join("");
+    $("flist").innerHTML = (fTab === "gone" ? `<p style="font-size:13px;color:var(--soft);margin-bottom:8px">Members who have paid but not come for 7 days or more. A message with an offer often brings them back before they quit.</p>` : "") +
+      (rows ? `<div class="tw"><table><tbody>${rows}</tbody></table></div>` : '<p class="empty">Nobody here ✓</p>');
+    bindCommon($("flist"));
+    $("flist").querySelectorAll("[data-k]").forEach(a => a.onclick = e => { const k = a.dataset.k, m = S.members.find(x => x.id === a.dataset.id) || S.staff.find(x => x.id === a.dataset.id);
+      a.href = waLink(m.phone, msg(k, m, a.dataset.x2)); m.contacted = { date: TODAY, kind: k }; log("Follow-up sent", `${m.name} · ${{ gone: "stopped coming", bday: "birthday wish", exp: "expired", ren: "renewal reminder" }[k]}`); save(); setTimeout(draw, 300); }); };
+  $("ft").onclick = e => { const b = e.target.closest("button"); if (!b) return; fTab = b.dataset.f; follow(); };
+  draw();
+}
+
+/* ---------- CLIENT FORMS (filled by the client on their phone) ---------- */
+function forms(){
+  const M = $("main"), A = (S.applications || []).slice().sort((a, b) => b.ts - a.ts), pend = A.filter(a => a.status === "pending"), done = A.filter(a => a.status !== "pending").slice(0, 20);
+  M.innerHTML = top("Client forms", "New members and renewals fill the form on their own phone. Check the payment, then approve. The receipt is made automatically.",
+    `<a class="btn ghost" target="_blank" rel="noopener" href="${waLink("", "Fill the Rhino's Gym membership form here: " + formLink())}">${ic("wa")}Share form link</a><a class="btn acc" href="join.html" target="_blank">${ic("form")}Open form</a>`) +
+  `<div class="card"><h3>Waiting for approval <small>${pend.length}</small></h3>${pend.length ? `<div class="tw"><table><tbody>${pend.map(a => formRow(a)).join("")}</tbody></table></div>` : '<p class="empty">No new forms</p>'}</div>
+   <div class="card" style="margin-top:14px"><h3>Recently handled</h3>${done.length ? `<div class="tw"><table><tbody>${done.map(a => formRow(a)).join("")}</tbody></table></div>` : '<p class="empty">None yet</p>'}</div>`;
+  M.querySelectorAll("[data-fa]").forEach(r => r.onclick = () => formSheet(r.dataset.fa));
+}
+const formTotal = a => plan(a.plan).price + (a.pt ? plan("PT").price : 0);
+const formRow = a => `<tr class="click" data-fa="${a.id}"><td><div class="person">${avatar(a.name)}<div><b>${esc(a.name)}</b><span>${a.kind === "renew" ? "Renewal" : "New member"} · ${esc(plan(a.plan).name)}${a.pt ? " + personal trainer" : ""} · ${new Date(a.ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span></div></div></td>
+  <td class="r num">${inr(formTotal(a))}<br><span class="tag ${a.status === "pending" ? "warn" : a.status === "approved" ? "ok" : "bad"}">${a.status === "pending" ? esc(a.payMode) : a.status === "approved" ? "Approved" : "Rejected"}</span></td></tr>`;
+function formSheet(id){
+  const a = S.applications.find(x => x.id === id); if (!a) return; const p = plan(a.plan), ex = S.members.find(m => m.phone === a.phone);
+  const el = sheet(`<h2>${a.kind === "renew" || ex ? "Renewal form" : "New member form"}<button class="x" data-x>✕</button></h2>
+    <div class="card" style="margin-top:10px">${[["Name", a.name], ["Phone", a.phone], ["Date of birth", a.dob ? fmt(a.dob) + " · age " + ageOf(a.dob) : "—"], ["Gender", a.gender === "F" ? "Female" : "Male"], ["Address", a.address], ["Emergency contact", a.emergency], ["Goal", a.goal], ["Health issues", a.health || "None"]].map(([k, v]) => `<div class="mrow"><span>${k}</span><b>${esc(v || "—")}</b></div>`).join("")}</div>
+    <div class="sumbox"><div><span>${esc(p.name)} (${p.months} month${p.months > 1 ? "s" : ""})</span><b>${inr(p.price)}</b></div>${a.pt ? `<div><span>Personal trainer: ${esc(staffName(a.pt))}</span><b>${inr(plan("PT").price)}</b></div>` : ""}<div class="big"><span>Total</span><b>${inr(formTotal(a))}</b></div></div>
+    <div class="card"><div class="mrow"><span>Payment</span><b>${esc(a.payMode)}</b></div>${a.utr ? `<div class="mrow"><span>UPI ref / UTR</span><b>${esc(a.utr)}</b></div>` : ""}${a.shot ? `<div class="mrow"><span>Screenshot</span><b><a href="${a.shot}" target="_blank"><img src="${a.shot}" style="max-width:140px;border-radius:8px"></a></b></div>` : ""}
+      ${ex ? `<div class="mrow"><span>Already a member</span><b>${esc(ex.code)} · ${statusOf(ex).t}</b></div>` : ""}</div>
+    ${a.status === "pending" ? `<label class="f">Payment received as<select id="am"><option ${a.payMode === "UPI" ? "selected" : ""}>UPI</option><option ${/Cash/.test(a.payMode) ? "selected" : ""}>Cash</option><option>Card</option></select><small>${a.payMode === "UPI" ? "Check the bank / UPI app that this amount really came in before approving." : "Collect the cash first, then approve."}</small></label>
+    <div class="foot-acts"><button class="btn ghost" id="arj">Reject</button><button class="btn ok" id="aok">Payment received: approve</button></div>`
+    : `<div class="status ${a.status === "approved" ? "ok" : "bad"}" style="margin-top:12px"><div><b>${a.status === "approved" ? "Approved" : "Rejected"} by ${esc(staffName(a.by))}</b><span>${a.note ? esc(a.note) : ""}</span></div></div>`}`);
+  if (a.status !== "pending") return;
+  $("arj").onclick = () => { const why = prompt("Why are you rejecting this form?"); if (!why) return; Object.assign(a, { status: "rejected", by: U.staffId, note: why }); log("Form rejected", `${a.name} · ${why}`); save(); el.remove(); shell(); };
+  $("aok").onclick = () => { let m = ex; const info = { name: a.name, dob: a.dob, gender: a.gender, address: a.address, emergency: a.emergency, goal: a.goal, health: a.health };
+    if (m) Object.assign(m, info); else { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), phone: a.phone, joined: TODAY, plan: p.id, start: "", end: "", trainer: null, notes: "Joined by online form", ...info }; S.members.push(m); }
+    if (a.pt) m.trainer = a.pt;
+    const from = m.end && D(m.end) >= today() ? iso(addD(D(m.end), 1)) : TODAY, mode = $("am").value, made = [];
+    const mk = (pp, f) => { S.seq = (S.seq || S.payments.length) + 1; const r = { id: uid("p"), no: "RG-" + String(S.seq).padStart(4, "0"), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(addD(addM(D(f), pp.months), -1)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
+    const r = mk(p, from); if (!m.start || statusOf(m).k === "expired" || !m.end) m.start = r.from; m.end = r.to; m.plan = p.id;
+    if (a.pt) mk(plan("PT"), TODAY);
+    Object.assign(a, { status: "approved", by: U.staffId, note: made.map(x => x.no).join(", ") });
+    log("Form approved", `${m.name} · ${made.map(x => x.no + " " + inr(x.amount)).join(", ")} ${mode}`); save(); el.remove(); receiptSheet(r.id, true); shell(); };
 }
 
 /* ---------- STAFF & SALARY ---------- */
@@ -435,6 +536,7 @@ function reports(){
     <div class="card"><h3>By plan</h3><div class="bars">${grp(lp, p => plan(p.planId).name).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span class="t"><i style="width:${v / tot * 100}%"></i></span><b class="num">${inr(v)}</b></div>`).join("") || '<p class="empty">—</p>'}</div></div>
     <div class="card"><h3>Discounts & cancels</h3><div class="mrow"><span>Discounts given</span><b>${inr(sum(lp, p => p.discount || 0))}</b></div><div class="mrow"><span>Receipts cancelled</span><b>${all.filter(p => p.void).length} · ${inr(sum(all.filter(p => p.void), p => p.amount))}</b></div><div class="mrow"><span>Cash short (closings)</span><b>${inr(sum(S.closings.filter(c => inRange(c.date, rFrom, rTo) && c.diff < 0), c => c.diff))}</b></div><div class="mrow"><span>Visits without a valid fee</span><b>${A.filter(a => /without a paid/.test(a.t) && inRange(a.d, rFrom, rTo)).length}</b></div></div>
   </div>
+  <div class="card" style="margin-top:14px"><h3>Profit & loss <small>month by month</small></h3>${plTable()}</div>
   <div class="card" style="margin-top:14px"><h3>Member ledger <small>who paid what, for which dates</small></h3><div class="tw"><table><thead><tr><th>Member</th><th>Receipt</th><th>Paid on</th><th>Plan</th><th>Period</th><th>Mode</th><th>Collected by</th><th class="r">Amount</th></tr></thead><tbody>${all.sort((a, b) => a.date.localeCompare(b.date)).map(p => `<tr class="${p.void ? "void" : ""}"><td>${esc(member(p.memberId).name)}</td><td>${esc(p.no)}</td><td>${fmtS(p.date)}</td><td>${esc(plan(p.planId).name)}</td><td>${fmtS(p.from)} → ${fmtS(p.to)}</td><td>${esc(p.mode)}</td><td>${esc(staffName(p.by))}</td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No payments</td></tr>'}</tbody></table></div></div>
   <div class="card" style="margin-top:14px"><h3>All alerts <small>${A.length}</small></h3>${A.map(a => `<div class="al ${a.lvl}"><i>${a.lvl === "bad" ? "!" : "?"}</i><div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div><small>${fmtS(a.d)}</small></div>`).join("") || '<p class="empty">All clear</p>'}</div>`;
   $("rr").onclick = e => { const x = e.target.closest("button"); if (!x) return; [rFrom, rTo] = rangeOf(x.dataset.r); reports(); };
@@ -443,6 +545,14 @@ function reports(){
     ...all.map(p => { const m = member(p.memberId); return [p.no, p.date, m.name, m.code, m.phone, plan(p.planId).name, p.from, p.to, p.list, p.discount, p.discReason, p.amount, p.mode, staffName(p.by), p.void ? "Yes" : "", p.voidReason || ""]; })]);
   $("csvM").onclick = () => csv("rhinos-members.csv", [["Member ID", "Name", "Phone", "Joined", "Plan", "Start", "End", "Status", "Trainer", "Total paid"], ...S.members.map(m => [m.code, m.name, m.phone, m.joined, plan(m.plan).name, m.start, m.end, statusOf(m).t, m.trainer ? staffName(m.trainer) : "", sum(live().filter(p => p.memberId === m.id), p => p.amount)])]);
 }
+function plTable(){ const rows = [];
+  for (let k = 5; k >= 0; k--) { const ym = iso(addM(new Date(today().getFullYear(), today().getMonth(), 1), -k)).slice(0, 7), lp = live().filter(p => p.date.slice(0, 7) === ym);
+    const mem = sum(lp.filter(p => !plan(p.planId).pt), p => p.amount), pt = sum(lp.filter(p => plan(p.planId).pt), p => p.amount), ex = sum(S.expenses.filter(e => e.date.slice(0, 7) === ym), e => e.amount), sal = sum(S.salaryPays.filter(p => p.paidOn.slice(0, 7) === ym), p => p.net);
+    if (mem + pt + ex + sal) rows.push([ym, mem, pt, ex, sal, mem + pt - ex - sal]); }
+  if (!rows.length) return '<p class="empty">No data yet</p>';
+  const tr = (c, r, b) => `<tr${b ? ' style="font-weight:700"' : ""}><td>${c}</td>${r.map((v, i) => `<td class="r num" ${i === 4 ? `style="color:var(--${v < 0 ? "bad" : "ok"})"` : ""}>${inr(v)}</td>`).join("")}</tr>`;
+  const T = [1, 2, 3, 4, 5].map(i => sum(rows, r => r[i]));
+  return `<div class="tw"><table><thead><tr><th>Month</th><th class="r">Membership fees</th><th class="r">Personal training</th><th class="r">Expenses</th><th class="r">Salaries</th><th class="r">Profit / loss</th></tr></thead><tbody>${rows.map(r => tr(new Date(r[0] + "-01").toLocaleDateString("en-IN", { month: "short", year: "numeric" }), r.slice(1))).join("")}${tr("Total", T, 1)}</tbody></table></div>`; }
 function csv(name, rows){ const t = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + t], { type: "text/csv" })); a.download = name; a.click(); log("Exported", name); save(); }
 
@@ -462,6 +572,9 @@ function settings(){
     <div class="card"><h3>Security</h3><div class="two"><label class="f">Owner PIN<input id="p0" value="${st.ownerPin}" maxlength="4" inputmode="numeric"></label><label class="f">Manager PIN<input id="p1" value="${st.managerPin}" maxlength="4" inputmode="numeric"></label></div>
       <div class="two"><label class="f">Front desk PIN<input id="p2" value="${st.deskPin}" maxlength="4" inputmode="numeric"></label><label class="f">Discount limit without owner (₹)<input id="dl" value="${st.discountLimit}" inputmode="numeric"></label></div>
       <button class="btn sm acc" id="saveS" style="margin-top:12px">Save</button></div></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Come-back offers <small>sent to members who stop coming</small></h3><label class="f">One offer per line<textarea id="offs" rows="5">${esc((S.offers || []).join("\n"))}</textarea></label><button class="btn sm acc" id="saveO" style="margin-top:10px">Save offers</button></div>
+    <div class="card"><h3>Client form & UPI</h3><label class="f">Gym's UPI ID (for the QR on the client form)<input id="upi" value="${esc(S.gym.upi || "")}" placeholder="e.g. rhinosgym@okaxis"><small>Leave empty until the owner gives the real UPI ID</small></label>
+      <label class="f">Client form link<input readonly value="${formLink()}" onclick="this.select()"></label><div class="acts" style="margin-top:10px"><button class="btn sm acc" id="saveU">Save</button><a class="btn sm ghost" href="join.html" target="_blank">Open form</a></div></div></div>
   <div class="card" style="margin-top:14px"><h3>Data</h3><p style="color:var(--soft);font-size:13.5px">${S.demo ? "You are looking at <b>demo data</b>. When the gym's real records arrive, import them here (members CSV) or we load them for you." : "Real data."}</p>
     <div class="acts" style="margin-top:12px"><button class="btn ghost" id="bk">${ic("down")}Download backup</button><label class="btn ghost">Restore backup<input id="rs" type="file" accept=".json" hidden></label><button class="btn ghost" id="tpl">${ic("down")}Members CSV template</button><label class="btn ghost">Import members CSV<input id="imp" type="file" accept=".csv" hidden></label>${S.demo ? '<button class="btn bad" id="clr">Start fresh (remove demo data)</button>' : '<button class="btn ghost" id="dem">Load demo data</button>'}</div></div>`;
   M.querySelectorAll("[data-pp],[data-pm],[data-pn]").forEach(i => i.oninput = () => {});
@@ -470,6 +583,8 @@ function settings(){
   $("addP").onclick = () => { S.plans.push({ id: uid("P"), name: "New plan", months: 1, price: 1000, pt: false }); save(); settings(); };
   $("saveS").onclick = () => { const v = [$("p0").value, $("p1").value, $("p2").value]; if (v.some(x => !/^\d{4}$/.test(x))) return toast("PINs must be 4 digits");
     Object.assign(st, { ownerPin: v[0], managerPin: v[1], deskPin: v[2], discountLimit: +$("dl").value || 0 }); log("Settings changed", "PINs / discount limit"); save(); toast("Saved"); };
+  $("saveO").onclick = () => { S.offers = $("offs").value.split("\n").map(x => x.trim()).filter(Boolean); log("Offers changed", S.offers.length + " offers"); save(); toast("Offers saved"); };
+  $("saveU").onclick = () => { S.gym.upi = $("upi").value.trim(); log("UPI ID changed", S.gym.upi || "(removed)"); save(); toast("Saved"); };
   $("bk").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `rhinos-backup-${TODAY}.json`; a.click(); log("Backup downloaded", ""); save(); };
   $("rs").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v) throw 0; S = d; log("Backup restored", f.name); save(); toast("Restored"); shell(); } catch (_) { toast("Not a valid backup file"); } }); };
   $("tpl").onclick = () => csv("rhinos-members-template.csv", [["Name", "Phone", "Joined (YYYY-MM-DD)", "Plan name", "Valid from (YYYY-MM-DD)", "Valid till (YYYY-MM-DD)", "Amount paid", "Payment mode", "Paid on (YYYY-MM-DD)"], ["Aman Singh", "9876543210", "2026-01-15", "Monthly", "2026-11-15", "2026-12-14", "1500", "UPI", "2026-11-15"]]);

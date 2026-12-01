@@ -170,3 +170,4 @@ tr.void td.keep{text-decoration:none}
   .shell{display:block}.main{padding:0}
   body,.card,.kpi{background:#fff}
 }
+.person span:not(.av){white-space:normal}

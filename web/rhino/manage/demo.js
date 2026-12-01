@@ -20,7 +20,7 @@ window.makeDemo = function(){
     { id: "PT", name: "Personal training (1 month)", months: 1, price: 5000, pt: true }
   ];
   const staff = [
-    { id: "s1", name: "Rohit Sharma", role: "Manager", phone: "9000000101", salary: 25000, payDay: 1, joined: iso(addM(today, -20)), active: true, ptShare: 0 },
+    { id: "s1", name: "Rohit Sharma", role: "Manager", phone: "9000000101", salary: 25000, payDay: 1, joined: iso(addM(today, -20)), active: true, ptShare: 0, dob: "1991-" + iso(addD(today, 3)).slice(5) },
     { id: "s2", name: "Simran Kaur", role: "Front desk", phone: "9000000102", salary: 14000, payDay: 1, joined: iso(addM(today, -14)), active: true, ptShare: 0 },
     { id: "s3", name: "Arjun Singh", role: "Trainer", phone: "9000000103", salary: 18000, payDay: 5, joined: iso(addM(today, -26)), active: true, ptShare: 40 },
     { id: "s4", name: "Harpreet Gill", role: "Trainer", phone: "9000000104", salary: 16000, payDay: 5, joined: iso(addM(today, -11)), active: true, ptShare: 40 },
@@ -40,7 +40,10 @@ window.makeDemo = function(){
     const join = addD(today, -Math.floor(10 + rnd() * 370));
     const plan = wpick(plans.slice(0, 4), [45, 25, 15, 15]);
     const m = { id: id("m"), code: "RG" + String(101 + i).padStart(3, "0"), name, phone: "90000" + String(10000 + i * 37).slice(0, 5), gender: /Kaur|Simran|Pooja|Neha|Ritika|Jasleen|Mehak|Bhavna|Gurleen|Mannat|Simranjit/.test(name) ? "F" : "M",
-      joined: iso(join), plan: plan.id, start: "", end: "", trainer: null, notes: "" };
+      joined: iso(join), plan: plan.id, start: "", end: "", trainer: null, notes: "",
+      dob: `${1975 + Math.floor(rnd() * 31)}-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 28)).padStart(2, "0")}`,
+      address: pick(["Ranjit Avenue", "Green Avenue", "Lawrence Road", "Majitha Road", "Model Town", "Basant Avenue", "Court Road", "Mall Road", "Batala Road", "GT Road"]) + ", Amritsar",
+      emergency: "90000" + String(60000 + i * 41).slice(0, 5), goal: pick(["Weight loss", "Muscle gain", "General fitness", "Strength", "Weight loss", "General fitness"]), health: rnd() < .12 ? pick(["Knee pain", "Back pain", "BP medicine", "Asthma"]) : "" };
     const quitAfter = rnd() < .16 ? Math.floor(1 + rnd() * 3) : 99;   // some members stop renewing
     let start = join, n = 0;
     while (start <= today && n < quitAfter) {
@@ -57,11 +60,13 @@ window.makeDemo = function(){
     }
     members.push(m);
   }
+  /* birthdays in the demo: 2 today, 3 this week */
+  [0, 0, 2, 4, 6].forEach((d, k) => { const m = members[10 + k * 7]; m.dob = m.dob.slice(0, 5) + iso(addD(today, d)).slice(5); });
   /* personal training for some members */
   const ptTrainers = ["s3", "s4", "s5"];
   members.filter(m => new Date(m.end) >= today).slice(0, 15).forEach((m, i) => {
     m.trainer = ptTrainers[i % 3];
-    for (let k = 2; k >= 0; k--) { const s = addM(today, -k); s.setDate(1 + i); if (s > today) continue;
+    for (let k = 5; k >= 0; k--) { const s = addM(today, -k); s.setDate(1 + i); if (s > today) continue;
       pay({ date: iso(s), memberId: m.id, planId: "PT", from: iso(s), to: iso(addD(addM(s, 1), -1)), list: 5000, amount: 5000, mode: wpick(["UPI", "Cash"], [70, 30]), by: pick(collectors), trainer: m.trainer }); }
   });
   /* the suspicious bits the system is built to catch */
@@ -73,14 +78,16 @@ window.makeDemo = function(){
   payments.sort((a, b) => a.date.localeCompare(b.date));
   payments.forEach((p, i) => { p.no = "RG-" + String(i + 1).padStart(4, "0"); });
 
-  /* visits for the last 14 days */
-  for (let d = 13; d >= 0; d--) { const day = addD(today, -d);
-    members.forEach(m => { if (new Date(m.end) >= day && rnd() < .55) visits.push({ id: id("v"), memberId: m.id, date: iso(day), time: `${pick([6, 7, 8, 9, 17, 18, 19, 20])}:${String(Math.floor(rnd() * 60)).padStart(2, "0")}`, by: pick(["s2", "s1"]) }); }); }
+  /* visits for the last 45 days */
+  for (let d = 44; d >= 0; d--) { const day = addD(today, -d);
+    members.forEach(m => { if (new Date(m.end) >= day && m.joined <= iso(day) && rnd() < .55) visits.push({ id: id("v"), memberId: m.id, date: iso(day), time: `${pick([6, 7, 8, 9, 17, 18, 19, 20])}:${String(Math.floor(rnd() * 60)).padStart(2, "0")}`, by: pick(["s2", "s1"]) }); }); }
+  const gone = members.filter(m => new Date(m.end) > addD(today, 20)).slice(20, 26);   // still paid, but stopped coming
+  gone.forEach((m, k) => { const cut = iso(addD(today, -(8 + k * 2))); for (let j = visits.length - 1; j >= 0; j--) if (visits[j].memberId === m.id && visits[j].date > cut) visits.splice(j, 1); });
   members.filter(m => new Date(m.end) < addD(today, -5)).slice(0, 3).forEach((m, i) =>   // expired members still coming in
     visits.push({ id: id("v"), memberId: m.id, date: iso(addD(today, -i - 1)), time: "19:" + (10 + i * 7), by: "s1" }));
 
-  /* expenses: last 3 months */
-  for (let k = 2; k >= 0; k--) { const mo = addM(today, -k); const d = n => { const x = new Date(mo); x.setDate(n); return iso(x); };
+  /* expenses: last 6 months */
+  for (let k = 5; k >= 0; k--) { const mo = addM(today, -k); const d = n => { const x = new Date(mo); x.setDate(n); return iso(x); };
     if (new Date(d(1)) > today) continue;
     expenses.push({ id: id("e"), date: d(1), cat: "Rent", amount: 45000, mode: "Bank", note: "Building rent", by: "owner" });
     if (new Date(d(10)) <= today) expenses.push({ id: id("e"), date: d(10), cat: "Electricity", amount: 16000 + Math.round(rnd() * 5000), mode: "Bank", note: "PSPCL bill", by: "owner" });
@@ -90,7 +97,7 @@ window.makeDemo = function(){
     if (new Date(d(22)) <= today) expenses.push({ id: id("e"), date: d(22), cat: "Marketing", amount: 5000, mode: "UPI", note: "Instagram promotion", by: "owner" });
   }
   /* salaries: previous months paid, this month due */
-  for (let k = 2; k >= 1; k--) { const mo = addM(today, -k); const ym = iso(mo).slice(0, 7);
+  for (let k = 6; k >= 1; k--) { const mo = addM(today, -k); const ym = iso(mo).slice(0, 7);
     staff.forEach(s => { const paid = addM(new Date(mo.getFullYear(), mo.getMonth(), s.payDay), 1);
       if (paid > today) return;
       const comm = payments.filter(p => p.planId === "PT" && p.trainer === s.id && p.date.slice(0, 7) === ym && !p.void).reduce((a, p) => a + p.amount, 0) * (s.ptShare / 100);
@@ -102,11 +109,16 @@ window.makeDemo = function(){
   for (let d = 10; d >= 1; d--) { const day = iso(addD(today, -d)); if (d === 6) continue;
     const exp = payments.filter(p => p.date === day && p.mode === "Cash" && !p.void).reduce((a, p) => a + p.amount, 0) - expenses.filter(e => e.date === day && e.mode === "Cash").reduce((a, e) => a + e.amount, 0);
     closings.push({ id: id("c"), date: day, expected: exp, counted: exp, diff: 0, by: "s2", note: "" }); }
-  const sc = closings.filter(c => c.expected >= 3000)[2] || closings.find(c => c.expected >= 1500);   // one day the cash was short
+  const sc = closings.filter(c => c.expected >= 4000).pop() || closings.find(c => c.expected >= 1500);   // one day the cash was short
   if (sc) Object.assign(sc, { counted: sc.expected - 1500, diff: -1500, by: "s1", note: "Change given" });
 
   audit.push({ ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
   return { v: 1, demo: true, gym: { name: "Rhino's Gym", phone: "+91 75288 18080", address: "D-Block, Ranjit Avenue, Amritsar" },
     settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹" },
-    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length };
+    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length,
+    offers: ["Come back this week and get 10% off your next plan", "Renew today: 1 extra week free on a Quarterly plan", "Bring a friend: both of you get ₹300 off"],
+    applications: [
+      { id: id("f"), ts: Date.now() - 3 * 3600e3, kind: "new", name: "Gurkirat Singh", phone: "9000077001", dob: "2001-04-12", gender: "M", address: "Ranjit Avenue, Amritsar", emergency: "9000077002", goal: "Muscle gain", health: "", plan: "P3", pt: "", payMode: "UPI", utr: "4521 8890 1123", shot: "", status: "pending" },
+      { id: id("f"), ts: Date.now() - 50 * 60e3, kind: "new", name: "Harleen Kaur", phone: "9000077003", dob: "1998-09-30", gender: "F", address: "Green Avenue, Amritsar", emergency: "9000077004", goal: "Weight loss", health: "Back pain", plan: "P1", pt: "s4", payMode: "Cash at desk", utr: "", shot: "", status: "pending" }
+    ] };
 };
