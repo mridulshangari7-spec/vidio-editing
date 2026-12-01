@@ -3,7 +3,7 @@
    Live version: it is sent to the gym's online database. */
 (function(){
 "use strict";
-const KEY = "rgm_v1", $ = id => document.getElementById(id);
+const KEY = "rgm_v2", $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -26,6 +26,7 @@ function render(){
     <div class="two"><label class="f">Date of birth<input id="dob" type="date" max="${iso(today)}"></label><label class="f">Gender<select id="gd"><option value="">Choose</option><option value="M">Male</option><option value="F">Female</option></select></label></div>
     <label class="f">Address<input id="ad" placeholder="House no., area, city"></label>
     <label class="f">Emergency contact (family member's number)<input id="em" inputmode="numeric" maxlength="10"></label>
+    <div class="two"><label class="f">Wedding anniversary (optional)<input id="an" type="date"></label><label class="f">Who told you about us? (optional)<input id="rf" placeholder="Friend's name or phone"></label></div>
     <div class="two"><label class="f">Your goal<select id="go"><option value="">Choose</option><option>Weight loss</option><option>Muscle gain</option><option>General fitness</option><option>Strength</option><option>Sports</option></select></label><label class="f">Any health issue?<input id="he" placeholder="e.g. knee pain, BP, none"></label></div></div>
   <div class="card"><h3>Choose your plan</h3><p style="font-size:13px;color:var(--soft)">The price is fixed for each plan.</p>
     <div class="plans">${plans.map((p, i) => `<label><input type="radio" name="pl" value="${p.id}" ${i === 0 ? "checked" : ""}><b>${esc(p.name)}</b><span>${inr(p.price)} · ${p.months} month${p.months > 1 ? "s" : ""}</span></label>`).join("")}</div>
@@ -66,7 +67,7 @@ function render(){
     if (!/^\d{10}$/.test(v("em")) || v("em") === phone) return toast("Enter a family member's 10-digit number");
     if (mode === "UPI" && S.gym.upi && !/^\d{12}$/.test(v("utr").replace(/\s/g, "")) && !shot) return toast("Enter the 12-digit UPI reference no. or add the screenshot");
     if (!$("ok1").checked) return toast("Please tick the confirmation box");
-    const a = { id: "f" + Date.now().toString(36), ts: Date.now(), kind: ex ? "renew" : "new", name: v("nm"), phone, dob, gender: v("gd"), address: v("ad"), emergency: v("em"), goal: v("go"), health: v("he"), plan: c.p.id, pt: c.pt, payMode: mode === "UPI" && !S.gym.upi ? "Cash at desk" : mode, utr: v("utr"), shot, status: "pending" };
+    const a = { id: "f" + Date.now().toString(36), ts: Date.now(), kind: ex ? "renew" : "new", name: v("nm"), phone, dob, gender: v("gd"), address: v("ad"), emergency: v("em"), goal: v("go"), health: v("he"), anniv: v("an"), ref: v("rf"), plan: c.p.id, pt: c.pt, payMode: mode === "UPI" && !S.gym.upi ? "Cash at desk" : mode, utr: v("utr"), shot, status: "pending" };
     const doneScreen = () => { $("j").innerHTML = `<div class="card done"><div class="tick">✓</div><h2>Form sent</h2><p style="color:var(--soft);margin-top:6px">Thank you, ${esc(a.name.split(" ")[0])}! The gym will confirm your payment and send your receipt on WhatsApp.</p>
       <div class="sumbox" style="text-align:left"><div><span>Plan</span><b>${esc(c.p.name)}${c.pt ? " + personal trainer" : ""}</b></div><div><span>Valid</span><b>${fmt(c.from)} → ${fmt(c.to)}</b></div><div class="big"><span>Amount</span><b>${inr(c.total)}</b></div></div>
       ${a.payMode !== "UPI" ? `<p style="font-size:13.5px;margin-top:10px">Please pay <b>${inr(c.total)}</b> at the desk and ask for your receipt.</p>` : ""}</div>`; };

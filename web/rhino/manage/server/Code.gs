@@ -11,10 +11,10 @@
  *  - Visits, cash closings and the audit log are add-only.
  *  - Every change is stamped with who made it and the server time.
  */
-var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit"];
+var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"];
 var KV = ["settings", "gym", "offers"];
-var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1 };
-var ADD_ONLY = { visits: 1, closings: 1, audit: 1 };
+var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1, staffAtt: 1, requests: 1, queue: 1, scores: 1 };
+var ADD_ONLY = { visits: 1, closings: 1, audit: 1, scores: 1 };
 var VOID_FIELDS = ["void", "voidReason", "voidBy", "voidAt"];
 var MAX_CELL = 49000;
 
@@ -50,6 +50,9 @@ function handle_(r) {
     case "lookup": return lookup_(r.phone);
     case "apply": return apply_(r.form);
     case "login": return login_(r.role, r.pin);
+    case "hub": return hub_();
+    case "request": return request_(r.req);
+    case "queueAdd": return queueAdd_(r.songId, r.name, r.phone);
   }
   var u = auth_(r.token);
   switch (r.action) {
@@ -182,6 +185,50 @@ function apply_(f) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { upsertMany_("applications", [rec], rec.ts); appendAudit_({ name: rec.name, role: "client" }, "Form submitted", (rec.kind === "renew" ? "Renewal" : "New member") + " · " + plan.name + " · " + rec.payMode, rec.ts); }
   finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+/* ---------------- member corner (public, no login) ---------------- */
+function short_(n) { var p = String(n || "").split(" "); return p[0] + (p[1] ? " " + p[1][0] + "." : ""); }
+function hub_() {
+  var mem = {}; readAll_("members", 0).forEach(function (m) { mem[m.id] = m; });
+  var comps = readAll_("comps", 0), scores = readAll_("scores", 0), ym = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM");
+  function board(c) { var best = {}; scores.filter(function (x) { return x.compId === c.id; }).forEach(function (x) { var b = best[x.memberId]; if (!b || (c.better === "low" ? x.value < b.value : x.value > b.value)) best[x.memberId] = x; });
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return c.better === "low" ? a.value - b.value : b.value - a.value; }).slice(0, 10)
+      .map(function (x) { return { name: short_((mem[x.memberId] || {}).name || "Member"), value: x.value }; }); }
+  var since = Utilities.formatDate(new Date(Date.now() - 29 * 864e5), "Asia/Kolkata", "yyyy-MM-dd"), vis = {}; readAll_("visits", 0).forEach(function (v) { if (String(v.date) >= since) vis[v.memberId] = (vis[v.memberId] || 0) + 1; });
+  var regulars = Object.keys(vis).sort(function (a, b) { return vis[b] - vis[a]; }).slice(0, 10).map(function (id) { return { name: short_((mem[id] || {}).name || "Member"), n: vis[id] }; });
+  var gym = kvGet_("gym") || {};
+  return { ok: true, gym: { name: gym.name, phone: gym.phone },
+    songs: readAll_("songs", 0).map(function (x) { return { id: x.id, title: x.title, artist: x.artist }; }),
+    queue: readAll_("queue", 0).filter(function (q) { return q.status === "playing" || q.status === "queued"; }).sort(function (a, b) { return a.ts - b.ts; }).map(function (q) { return { songId: q.songId, name: q.name, status: q.status }; }),
+    comps: comps.filter(function (c) { return c.status === "active"; }).map(function (c) { return { name: c.name, unit: c.unit, prize: c.prize, board: board(c) }; }),
+    past: comps.filter(function (c) { return c.status !== "active"; }).slice(-3).map(function (c) { return { name: c.name, winners: (c.winners || []).map(short_) }; }),
+    regulars: regulars };
+}
+function memberByPhone_(phone) { phone = String(phone || "").replace(/\D/g, "").slice(-10); return readAll_("members", 0).filter(function (m) { return m.phone === phone; })[0] || null; }
+function queueAdd_(songId, name, phone) {
+  var m = memberByPhone_(phone); if (!m) throw new Error("Only gym members can request songs. Use the number you gave the gym.");
+  var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"); if (!m.end || m.end < today) throw new Error("Your membership has ended. Renew to request songs.");
+  if (!readAll_("songs", 0).some(function (x) { return x.id === songId; })) throw new Error("Song not found");
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { var live = readAll_("queue", 0).filter(function (q) { return q.status === "queued" || q.status === "playing"; });
+    if (live.some(function (q) { return q.songId === songId; })) throw new Error("This song is already in the line");
+    if (live.filter(function (q) { return q.memberId === m.id; }).length >= 2) throw new Error("You already have 2 songs in the line");
+    if (live.length >= 20) throw new Error("The line is full. Try in a few minutes");
+    var now = Date.now(); upsertMany_("queue", [{ id: "q" + Utilities.getUuid().slice(0, 12), songId: songId, name: String(m.name).split(" ")[0], memberId: m.id, ts: now, status: "queued" }], now);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function request_(r) {
+  if (!r || ["repair", "complaint", "suggestion", "feedback"].indexOf(r.type) < 0) throw new Error("Bad request");
+  if (!/^[6-9]\d{9}$/.test(String(r.phone)) || String(r.name || "").length < 2) throw new Error("Enter your name and mobile number");
+  var cache = CacheService.getScriptCache(); if (cache.get("rq_" + r.phone)) throw new Error("Please wait a minute before sending again");
+  cache.put("rq_" + r.phone, "1", 60);
+  var now = Date.now(), rec = { id: "r" + Utilities.getUuid().slice(0, 12), ts: now, type: r.type, name: String(r.name).slice(0, 60), phone: String(r.phone), machine: String(r.machine || "").slice(0, 60),
+    text: String(r.text || "").slice(0, 600), rating: r.type === "feedback" ? Math.max(1, Math.min(5, +r.rating || 0)) : undefined, status: r.type === "feedback" ? "done" : "open", member: !!memberByPhone_(r.phone) };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { upsertMany_("requests", [rec], now); appendAudit_({ name: rec.name, role: "member" }, "Request sent", rec.type + ": " + rec.text, now); } finally { lock.releaseLock(); }
   return { ok: true };
 }
 

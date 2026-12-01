@@ -4,5 +4,5 @@
 window.RGM_API = "";
 (function(){ try { var k = new URLSearchParams(location.search).get("k");
   if (k && /^[\w-]{20,}$/.test(k)) { var u = "https://script.google.com/macros/s/" + k + "/exec";
-    if (/join\.html/.test(location.pathname)) window.RGM_API = u; else { localStorage.setItem("rgm_api", u); history.replaceState(null, "", location.pathname); } }
+    if (/(join|hub)\.html/.test(location.pathname)) window.RGM_API = u; else { localStorage.setItem("rgm_api", u); history.replaceState(null, "", location.pathname + location.hash); } }
 } catch (e) {} })();

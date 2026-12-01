@@ -86,8 +86,8 @@ window.makeDemo = function(){
   members.filter(m => new Date(m.end) < addD(today, -5)).slice(0, 3).forEach((m, i) =>   // expired members still coming in
     visits.push({ id: id("v"), memberId: m.id, date: iso(addD(today, -i - 1)), time: "19:" + (10 + i * 7), by: "s1" }));
 
-  /* expenses: last 6 months */
-  for (let k = 5; k >= 0; k--) { const mo = addM(today, -k); const d = n => { const x = new Date(mo); x.setDate(n); return iso(x); };
+  /* expenses: last 12 months */
+  for (let k = 11; k >= 0; k--) { const mo = addM(today, -k); const d = n => { const x = new Date(mo); x.setDate(n); return iso(x); };
     if (new Date(d(1)) > today) continue;
     expenses.push({ id: id("e"), date: d(1), cat: "Rent", amount: 45000, mode: "Bank", note: "Building rent", by: "owner" });
     if (new Date(d(10)) <= today) expenses.push({ id: id("e"), date: d(10), cat: "Electricity", amount: 16000 + Math.round(rnd() * 5000), mode: "Bank", note: "PSPCL bill", by: "owner" });
@@ -97,7 +97,7 @@ window.makeDemo = function(){
     if (new Date(d(22)) <= today) expenses.push({ id: id("e"), date: d(22), cat: "Marketing", amount: 5000, mode: "UPI", note: "Instagram promotion", by: "owner" });
   }
   /* salaries: previous months paid, this month due */
-  for (let k = 6; k >= 1; k--) { const mo = addM(today, -k); const ym = iso(mo).slice(0, 7);
+  for (let k = 12; k >= 1; k--) { const mo = addM(today, -k); const ym = iso(mo).slice(0, 7);
     staff.forEach(s => { const paid = addM(new Date(mo.getFullYear(), mo.getMonth(), s.payDay), 1);
       if (paid > today) return;
       const comm = payments.filter(p => p.planId === "PT" && p.trainer === s.id && p.date.slice(0, 7) === ym && !p.void).reduce((a, p) => a + p.amount, 0) * (s.ptShare / 100);
@@ -112,10 +112,45 @@ window.makeDemo = function(){
   const sc = closings.filter(c => c.expected >= 4000).pop() || closings.find(c => c.expected >= 1500);   // one day the cash was short
   if (sc) Object.assign(sc, { counted: sc.expected - 1500, diff: -1500, by: "s1", note: "Change given" });
 
-  audit.push({ ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
+  /* staff attendance: last 30 days (6 = shift start hour) */
+  const shift = { s1: "07:00", s2: "06:00", s3: "06:00", s4: "16:00", s5: "06:00", s6: "05:30" }, staffAtt = [];
+  for (let d = 30; d >= 0; d--) { const day = addD(today, -d); if (day.getDay() === 0) continue;
+    staff.forEach(st => { if (rnd() < .06 && d) return;   // absent
+      const [h, m] = shift[st.id].split(":").map(Number), late = rnd() < (st.id === "s1" ? .3 : .1) ? 10 + Math.floor(rnd() * 40) : -Math.floor(rnd() * 10), t = h * 60 + m + late;
+      staffAtt.push({ id: id("t"), staffId: st.id, date: iso(day), in: `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`, out: d ? `${String(Math.floor(t / 60) + 8).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}` : "", by: "manual" }); }); }
+  staff.forEach(st => st.shiftIn = shift[st.id]);
+  /* requests from members: broken machines, complaints, feedback */
+  const mm = k => members[k], ago = h => Date.now() - h * 3600e3;
+  const requests = [
+    { id: id("r"), ts: ago(5), type: "repair", name: mm(12).name, phone: mm(12).phone, machine: "Treadmill 2", text: "Belt slips when running fast", status: "open" },
+    { id: id("r"), ts: ago(30), type: "complaint", name: mm(33).name, phone: mm(33).phone, text: "AC in the cardio area is not cooling in the evening", status: "working", note: "Technician called" },
+    { id: id("r"), ts: ago(26 * 24), type: "repair", name: "Front desk", phone: "", machine: "Cable crossover", text: "Cable wire frayed", status: "done", cost: 1800, closedAt: iso(addD(today, -20)) },
+    { id: id("r"), ts: ago(50), type: "complaint", name: mm(40).name, phone: mm(40).phone, text: "Washroom not cleaned in the morning", status: "open" },
+    { id: id("r"), ts: ago(8), type: "feedback", name: mm(51).name, phone: mm(51).phone, rating: 5, text: "Trainers are very helpful", status: "done" },
+    { id: id("r"), ts: ago(40), type: "feedback", name: mm(64).name, phone: mm(64).phone, rating: 4, text: "Good gym, music could be better", status: "done" },
+    { id: id("r"), ts: ago(70), type: "suggestion", name: mm(70).name, phone: mm(70).phone, text: "Please add more 10 kg dumbbells", status: "open" },
+    { id: id("r"), ts: ago(100), type: "feedback", name: mm(80).name, phone: mm(80).phone, rating: 3, text: "Crowded at 7 pm", status: "done" }];
+  /* music: sample playlist (real songs; the gym adds YouTube links to play them) */
+  const songs = [["Brown Munde", "AP Dhillon"], ["Excuses", "AP Dhillon"], ["Insane", "AP Dhillon"], ["Lover", "Diljit Dosanjh"], ["Born to Shine", "Diljit Dosanjh"], ["Proper Patola", "Diljit Dosanjh, Badshah"],
+    ["Zinda", "Siddharth Mahadevan"], ["Sultan", "Sukhwinder Singh"], ["Ziddi Dil", "Vishal Dadlani"], ["Dangal", "Daler Mehndi"], ["Eye of the Tiger", "Survivor"], ["Till I Collapse", "Eminem"],
+    ["Lose Yourself", "Eminem"], ["Believer", "Imagine Dragons"], ["Thunder", "Imagine Dragons"], ["Stronger", "Kanye West"]].map(([t, a]) => ({ id: id("so"), title: t, artist: a, yt: "" }));
+  const queue = [{ id: id("q"), songId: songs[0].id, name: first[3], ts: ago(.1), status: "playing", started: Date.now() - 10e3 }, { id: id("q"), songId: songs[10].id, name: first[8], ts: ago(.05), status: "queued" }, { id: id("q"), songId: songs[4].id, name: first[15], ts: ago(.02), status: "queued" }];
+  /* competitions + scores */
+  const ym = iso(today).slice(0, 7);
+  const comps = [{ id: "c_push", name: "Push-ups in 1 minute", unit: "reps", better: "high", month: ym, prize: "1 month free", status: "active" },
+    { id: "c_plank", name: "Plank hold", unit: "sec", better: "high", month: ym, prize: "Rhino's Gym T-shirt", status: "active" },
+    { id: "c_dead", name: "Deadlift (max)", unit: "kg", better: "high", month: ym, prize: "Protein shaker + 15 days free", status: "active" }];
+  const scores = []; const act = members.filter(m => new Date(m.end) >= today);
+  comps.forEach(c => act.slice(0, 22).forEach((m, k) => { if (rnd() < .35) return; const base = c.id === "c_push" ? 25 + rnd() * 45 : c.id === "c_plank" ? 45 + rnd() * 200 : 60 + rnd() * 120;
+    scores.push({ id: id("sc"), compId: c.id, memberId: m.id, value: Math.round(base), date: iso(addD(today, -Math.floor(rnd() * 20))), by: pick(["s3", "s4", "s5"]) }); }));
+  /* marriage anniversaries for a few members (optional field) */
+  [3, 9].forEach((d, k) => { members[20 + k * 11].anniv = "2015-" + iso(addD(today, d)).slice(5); });
+  members.forEach((m, k) => { if (k % 9 === 0) m.ref = members[(k + 4) % members.length].id; });   // who referred them
+
+  audit.push({ id: "l0", ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
   return { v: 1, demo: true, gym: { name: "Rhino's Gym", phone: "+91 75288 18080", address: "D-Block, Ranjit Avenue, Amritsar" },
     settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹" },
-    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length,
+    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length, staffAtt, requests, songs, queue, comps, scores,
     offers: ["Come back this week and get 10% off your next plan", "Renew today: 1 extra week free on a Quarterly plan", "Bring a friend: both of you get ₹300 off"],
     applications: [
       { id: id("f"), ts: Date.now() - 3 * 3600e3, kind: "new", name: "Gurkirat Singh", phone: "9000077001", dob: "2001-04-12", gender: "M", address: "Ranjit Avenue, Amritsar", emergency: "9000077002", goal: "Muscle gain", health: "", plan: "P3", pt: "", payMode: "UPI", utr: "4521 8890 1123", shot: "", status: "pending" },
