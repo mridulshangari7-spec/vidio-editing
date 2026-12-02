@@ -17,6 +17,8 @@ var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1,
 var ADD_ONLY = { visits: 1, closings: 1, audit: 1, scores: 1 };
 var VOID_FIELDS = ["void", "voidReason", "voidBy", "voidAt"];
 var MAX_CELL = 49000;
+var SHEET_ID = "";   // filled in when the script is not created from inside the Sheet
+function book_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
 
 function setup() {
   COLS.forEach(sheet_);
@@ -293,7 +295,7 @@ function request_(r) {
 
 /* ---------------- storage helpers ---------------- */
 function sheet_(name) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), s = ss.getSheetByName(name);
+  var ss = book_(), s = ss.getSheetByName(name);
   if (!s) { s = ss.insertSheet(name); s.getRange(1, 1, 1, 3).setValues([["id", "updatedAt", "json"]]); s.setFrozenRows(1); }
   return s;
 }
