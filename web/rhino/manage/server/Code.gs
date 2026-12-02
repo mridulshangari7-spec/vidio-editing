@@ -72,7 +72,12 @@ function handle_(r) {
 function login_(role, pin) {
   var st = kvGet_("settings"); if (!st) throw new Error("Run setup() first");
   var key = { owner: "ownerPin", manager: "managerPin", desk: "deskPin" }[role];
-  if (!key || String(pin) !== String(st[key])) { Utilities.sleep(800); return { ok: false, error: "Wrong PIN" }; }
+  var cache = CacheService.getScriptCache(), fk = "fail_" + role, fails = +(cache.get(fk) || 0);
+  if (fails >= 5) return { ok: false, error: "Too many wrong PINs. This login is locked for 15 minutes." };
+  if (!key || String(pin) !== String(st[key])) { Utilities.sleep(800); cache.put(fk, String(fails + 1), 900);
+    if (fails + 1 === 5) try { notify_("🔒 5 wrong PINs: " + role + " login locked", "Someone typed a wrong " + role + " PIN 5 times. Login locked for 15 minutes.", { priority: 5, tags: "lock" }); } catch (e) {}
+    return { ok: false, error: "Wrong PIN" }; }
+  cache.remove(fk);
   var staffId = "owner", name = "Owner";
   if (role !== "owner") {
     var want = role === "manager" ? "Manager" : "Front desk";
