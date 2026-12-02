@@ -5,15 +5,15 @@
 <title>Rhino's Gym Member Corner</title>
 <meta name="description" content="Rhino's Gym members: request a song, see the leaderboard, report a broken machine, send a complaint or feedback.">
 <link rel="icon" href="../img/logo.png">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 <style>
-body{background:linear-gradient(180deg,#eaf4f7,#f6f7f9 340px)}
+body{background:var(--bg)}
 .hw{max-width:680px;margin:0 auto;padding:18px 16px 70px}
 .hh{display:flex;align-items:center;gap:12px;margin-bottom:16px}.hh img{width:54px;height:54px;border-radius:50%;background:#fff}
-.hh b{display:block;font-size:20px}.hh span{font-size:13px;color:var(--soft)}.hh a{margin-left:auto}
+.hh b{display:block;font-size:22px;font-weight:400;letter-spacing:-.045em}.hh span{font-size:13px;color:var(--soft)}.hh a{margin-left:auto}
 .ht{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.ht button,.ht a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px;padding:12px 6px;border-radius:20px;background:#fff;border:2px solid transparent;font-weight:700;font-size:13.5px;color:var(--ink);text-align:center;box-shadow:0 2px 10px rgba(20,40,60,.06);text-decoration:none}
-.ht .e{font-size:32px}.ht .on{border-color:var(--acc);background:#eef6f8}
+.ht button,.ht a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:110px;padding:12px 6px;border-radius:22px;background:#fff;border:2px solid transparent;font-weight:500;letter-spacing:-.03em;font-size:14px;color:var(--ink);text-align:center;box-shadow:inset 0 0 0 1px var(--hair);text-decoration:none}
+.ht .e{font-size:26px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px var(--hair)}.ht .on{border-color:var(--ink)}
 .sec{margin-top:16px}.sec .card{margin-bottom:12px}
 .song{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--hair)}.song:last-child{border:0}.song div{flex:1}.song b{display:block}.song span{font-size:12.5px;color:var(--faint)}
 .stars{display:flex;gap:6px;margin-top:6px}.stars button{font-size:32px;filter:grayscale(1);opacity:.4}.stars button.on{filter:none;opacity:1}
@@ -28,5 +28,5 @@ body{background:linear-gradient(180deg,#eaf4f7,#f6f7f9 340px)}
   <button data-s="repair"><span class="e">🛠️</span>Machine broken?</button><button data-s="complaint"><span class="e">😟</span>Complaint</button><button data-s="feedback"><span class="e">⭐</span>Rate us</button>
 </div><div class="sec" id="sec"></div></div>
 <div class="toast" id="toast"></div>
-<script src="config.js?v=8"></script><script src="demo.js?v=8"></script><script src="hub.js?v=8"></script>
+<script src="config.js?v=9"></script><script src="demo.js?v=9"></script><script src="hub.js?v=9"></script>
 </body></html>

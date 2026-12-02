@@ -228,3 +228,64 @@ select.ubtn{appearance:auto;padding:0 8px}
 .pq .preq{display:block;margin-top:16px;padding:14px;border-radius:14px;background:#4ade80;color:#0f1a24;font-weight:600;font-size:14px;border:0}.pq .preq b{background:none;width:auto;height:auto;display:inline;font-size:13px;word-break:break-all}
 @media (max-width:800px){.pin2{grid-template-columns:1fr;padding-top:60px}.big2{font-size:70px}}
 .chk2{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:5px 0}.chk2 input{width:17px;height:17px}
+
+/* ================= Rhino's Gym website theme (same look as the main site) ================= */
+:root{--bg:#e3e4e9;--card:#fff;--card2:#f3f4f7;--ink:#000;--soft:rgba(0,0,0,.55);--faint:rgba(0,0,0,.38);--hair:rgba(0,0,0,.08);--acc:#1f6f86;--acc2:#155a6e;--accbg:#e1eef1;--navy:#233342;--r:22px}
+html,body{background:var(--bg)}
+body{letter-spacing:-.01em}
+h1,h2,h3{font-weight:500}
+/* pills like the site */
+.btn{border-radius:999px;height:40px;padding:0 18px;font-weight:500;font-size:14.5px;letter-spacing:-.035em;gap:8px;background:var(--ink)}
+.btn.sm{height:32px;padding:0 13px;font-size:13px}
+.btn.acc{background:var(--acc)}.btn.acc:hover{background:var(--acc2)}
+.btn.ghost{background:rgba(0,0,0,.06);color:var(--ink);border:0;box-shadow:none}
+.btn.ok{background:#16a34a}.btn.bad{background:#e5484d}.btn.wa{background:#25d366;color:#fff}
+select.btn.ghost{background:#fff;box-shadow:0 0 0 1px var(--hair)}
+/* cards */
+.card,.kpi{border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1px var(--hair);background:var(--card)}
+.kpi{padding:18px}.kpi span{color:var(--soft);font-weight:500}.kpi b{font-weight:500;letter-spacing:-.05em}
+.kpi.dark{background:var(--ink);box-shadow:none}.kpi.dark span,.kpi.dark small{color:rgba(255,255,255,.6)}
+.card h3{font-size:17px;font-weight:500;letter-spacing:-.035em}
+.card h3 small{font-weight:400;color:var(--faint)}
+/* page titles like the site's big headings */
+.top h1{font-size:clamp(30px,3.6vw,48px);font-weight:500;letter-spacing:-.06em;line-height:1}
+.top p{color:var(--soft);margin-top:6px}
+.ehead h1{font-size:clamp(34px,4.6vw,64px);font-weight:500;letter-spacing:-.06em;line-height:.98}
+.ehead p{color:var(--soft)}
+/* sidebar on the same paper, nav as pills */
+.side{background:transparent;border-right:0;padding:20px 14px}
+.brand b{font-weight:400;font-size:19px;letter-spacing:-.045em}.brand small{color:var(--soft)}
+.brand img{background:#fff}
+.nav button{height:40px;border-radius:999px;padding:0 14px;font-weight:500;letter-spacing:-.02em;color:rgba(0,0,0,.62)}
+.nav button:hover{background:rgba(0,0,0,.05)}
+.nav button.on{background:var(--ink);color:#fff}
+.who{background:#fff;box-shadow:inset 0 0 0 1px var(--hair);border-radius:18px}
+.tabbar{background:rgba(227,228,233,.94);border-top:1px solid var(--hair)}
+.tabbar button.on{color:var(--ink)}
+/* utility bar pills */
+.ubtn{border-radius:999px;border:0;box-shadow:0 0 0 1px var(--hair);background:#fff;font-weight:500}
+.ubtn.web{background:var(--ink);color:#fff;box-shadow:none}
+/* chips like the site's chips */
+.chips button{border-radius:999px;background:#fff;box-shadow:0 0 0 1px var(--hair);border:0;font-weight:500;letter-spacing:-.02em}
+.chips button.on{background:var(--ink);color:#fff;box-shadow:none}
+.search{border-radius:999px;background:#fff;box-shadow:0 0 0 1px var(--hair);border:0}
+/* forms */
+.f input,.f select,.f textarea{border-radius:14px;background:#fff;border:0;box-shadow:inset 0 0 0 1px var(--hair)}
+.f input:focus,.f select:focus,.f textarea:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.sheet .in{background:var(--card2);border-radius:28px 0 0 28px}
+.sumbox{border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)}
+.receipt{border-radius:22px}
+/* login */
+.login{background:radial-gradient(120% 95% at 58% 38%,#eceef2 0%,var(--bg) 50%,#cfd1d9 100%)}
+.login .box{border-radius:28px;box-shadow:0 40px 80px -50px rgba(20,20,40,.45)}
+.login h1{font-weight:500;letter-spacing:-.06em;font-size:34px}
+.seg{border-radius:999px;background:rgba(0,0,0,.06)}.seg button{border-radius:999px;font-weight:500}
+.pin{border-radius:18px;background:var(--card2)}
+/* easy tiles: white cards, emoji in a white square like the site's icons */
+.etile{border:0;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)}
+.etile.big{background:#fff}
+.etile::after{opacity:.6}
+.etile .emo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px var(--hair);font-size:24px}
+.etile .el{color:var(--soft);font-weight:500}.etile b{font-weight:500;letter-spacing:-.05em}
+.tile{border:0;border-radius:20px;box-shadow:inset 0 0 0 1px var(--hair)}.tile .ti{background:var(--card2);color:var(--ink)}
+@media (max-width:900px){.sheet .in{border-radius:28px 28px 0 0}.side{background:var(--bg)}}

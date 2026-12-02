@@ -188,7 +188,7 @@ function shell(){
       <div class="brand"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><small>Manager${S.demo ? ' <span class="demo-tag">DEMO</span>' : ""}</small></div></div>
       <nav class="nav">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1]}${badge(t[0], nA)}</button>`).join("")}</nav>
       <div class="who">${avatar(U.name)}<div><b>${esc(U.name)}</b><span>${U.role === "owner" ? "Owner" : U.role === "manager" ? "Manager" : "Front desk"}</span></div><button id="out">Sign out</button></div></aside>
-    <main class="main"><div class="util"><img class="ulogo" src="../img/logo.png" alt=""><span class="sp"></span>
+    <main class="main"><div class="util"><img class="ulogo" src="../img/logo.png" alt=""><a class="ubtn web" href="../">← Website</a><span class="sp"></span>
       <select id="lang" class="ubtn" aria-label="Language">${[["en", "English"], ["hi", "Hinglish"], ["pa", "ਪੰਜਾਬੀ"], ["pe", "Punglish"]].map(([k, t]) => `<option value="${k}" ${lang() === k ? "selected" : ""}>${t}</option>`).join("")}</select>
       <button class="ubtn" id="helpB" aria-label="Help">${ic("phone")}<span>Help</span></button>
       <button class="ubtn bell" id="bellB" aria-label="Notifications">${ic("bell")}${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}</button></div><div id="main"></div></main></div><div id="syncpill" class="syncpill" hidden></div>
