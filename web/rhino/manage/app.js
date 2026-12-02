@@ -151,7 +151,7 @@ function alerts(){
 
 /* ---------- login ---------- */
 function login(){
-  app.innerHTML = `<div class="login"><div class="box">
+  app.innerHTML = `<div class="login"><div class="lposter" aria-hidden="true"><img src="../site/poster.jpg" alt=""></div><div class="box">
     <div class="brand"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym Manager</b><small>Fees · members · staff · cash</small></div></div>
     <h1>Sign in</h1>
     <div class="seg" id="role"><button data-r="owner" class="on">Owner</button><button data-r="manager">Manager</button><button data-r="desk">Front desk</button></div>
@@ -183,29 +183,41 @@ function badge(v, nA){ const n = v === "dash" ? nA : v === "forms" ? pendingForm
 const pendingForms = () => (S.applications || []).filter(a => a.status === "pending");
 const tabsFor = () => TABS.filter(t => !t[3] || isOwner() || (t[3] === 2 && U.role === "manager"));
 function shell(){
-  const tabs = tabsFor(), nA = isOwner() ? alerts().length : 0, mob = ["dash", "members", "payments", "check"], unread = feed().filter(f => f.ts > seenAt()).length;
-  app.innerHTML = `<div class="shell"><aside class="side">
-      <div class="brand"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><small>Manager${S.demo ? ' <span class="demo-tag">DEMO</span>' : ""}</small></div></div>
-      <nav class="nav">${tabs.map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1]}${badge(t[0], nA)}</button>`).join("")}</nav>
-      <div class="who">${avatar(U.name)}<div><b>${esc(U.name)}</b><span>${U.role === "owner" ? "Owner" : U.role === "manager" ? "Manager" : "Front desk"}</span></div><button id="out">Sign out</button></div></aside>
-    <main class="main"><div class="util"><img class="ulogo" src="../img/logo.png" alt=""><a class="ubtn web" href="../">← Website</a><span class="sp"></span>
-      <select id="lang" class="ubtn" aria-label="Language">${[["en", "English"], ["hi", "Hinglish"], ["pa", "ਪੰਜਾਬੀ"], ["pe", "Punglish"]].map(([k, t]) => `<option value="${k}" ${lang() === k ? "selected" : ""}>${t}</option>`).join("")}</select>
-      <button class="ubtn" id="helpB" aria-label="Help">${ic("phone")}<span>Help</span></button>
-      <button class="ubtn bell" id="bellB" aria-label="Notifications">${ic("bell")}${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}</button></div><div id="main"></div></main></div><div id="syncpill" class="syncpill" hidden></div>
-    <nav class="tabbar">${tabs.filter(t => mob.includes(t[0])).map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}${t[1].split(" ")[0]}${badge(t[0], nA)}</button>`).join("")}<button id="moreB" class="${mob.includes(view) ? "" : "on"}">${ic("grid")}More${tabs.some(t => !mob.includes(t[0]) && badge(t[0], nA)) ? '<span class="badge">•</span>' : ""}</button></nav>`;
+  const tabs = tabsFor(), nA = isOwner() ? alerts().length : 0, dockV = ["dash", "members", "payments", "check"], f = feed(), unread = f.filter(x => x.ts > seenAt()).length, night = theme() === "night";
+  const latest = f[0];
+  app.innerHTML = `<header class="topbar">
+      <div class="tb-l"><a class="gp brandp" href="../" title="Rhino's Gym website"><img src="../img/logo.png" alt=""><b>Rhino's Gym</b>${S.demo ? '<span class="demo-tag">DEMO</span>' : ""}</a>
+        <button class="sw ${night ? "on" : ""}" id="thB" aria-label="Day or night"><i>${night ? "🌙" : "☀️"}</i></button></div>
+      <button class="gp ticker" id="tkB">${latest ? `<span class="tk-ic">${latest.ic}</span><span class="tk-t">${esc(latest.t)}</span><span class="tk-time">${new Date(latest.ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>` : '<span class="tk-t">All quiet today</span>'}</button>
+      <div class="tb-r"><select id="lang" class="gp" aria-label="Language">${[["en", "English"], ["hi", "Hinglish"], ["pa", "ਪੰਜਾਬੀ"], ["pe", "Punglish"]].map(([k, t]) => `<option value="${k}" ${lang() === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <button class="gp gc" id="helpB" aria-label="Help">${ic("phone")}</button>
+        <button class="gp gc bell" id="bellB" aria-label="Notifications">${ic("bell")}${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}</button>
+        <button class="gp me" id="meB">${avatar(U.name)}<span>${esc(U.name.split(" ")[0])}</span></button></div>
+    </header>
+    <main class="main"><div id="main"></div></main><div id="syncpill" class="syncpill" hidden></div>
+    <nav class="dock">${tabs.filter(t => dockV.includes(t[0])).map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}<span>${t[1].split(" ")[0]}</span>${badge(t[0], nA)}</button>`).join("")}<button id="moreB" class="${dockV.includes(view) ? "" : "on"}">${ic("grid")}<span>More</span>${tabs.some(t => !dockV.includes(t[0]) && badge(t[0], nA)) ? '<span class="badge dot"></span>' : ""}</button></nav>`;
   app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
-  $("moreB").onclick = () => { const el = sheet(`<h2>All sections<button class="x" data-x>✕</button></h2><div class="tiles">${tabs.map(t => `<button class="tile" data-go2="${t[0]}"><span class="ti">${ic(t[2])}</span><b>${t[1]}</b>${badge(t[0], nA)}</button>`).join("")}</div>
-      <div class="foot-acts"><button class="btn ghost" id="out2">Sign out</button></div>`); el.querySelectorAll("[data-go2]").forEach(b => b.onclick = () => { el.remove(); go(b.dataset.go2); }); $("out2").onclick = () => { el.remove(); $("out").click(); }; };
+  $("moreB").onclick = () => { const el = sheet(`<h2>Everything<button class="x" data-x>✕</button></h2>
+      <div class="langrow">${[["en", "English"], ["hi", "Hinglish"], ["pa", "ਪੰਜਾਬੀ"], ["pe", "Punglish"]].map(([k, t]) => `<button data-lg="${k}" class="${lang() === k ? "on" : ""}">${t}</button>`).join("")}</div><div class="tiles">${tabs.map(t => `<button class="tile" data-go2="${t[0]}"><span class="ti">${ic(t[2])}</span><b>${t[1]}</b>${badge(t[0], nA)}</button>`).join("")}</div>`, "center");
+    el.querySelectorAll("[data-go2]").forEach(b => b.onclick = () => { el.remove(); go(b.dataset.go2); });
+    el.querySelectorAll("[data-lg]").forEach(b => b.onclick = () => { try { localStorage.setItem("rgm_lang", b.dataset.lg); } catch (x) {} el.remove(); shell(); }); };
+  $("meB").onclick = () => { const el = sheet(`<h2><span class="person">${avatar(U.name)}<span>${esc(U.name)}<small style="display:block;font-size:12.5px;color:var(--soft);font-weight:500">${U.role === "owner" ? "Owner" : U.role === "manager" ? "Manager" : "Front desk"}</small></span></span><button class="x" data-x>✕</button></h2>
+      <div class="foot-acts"><button class="btn ghost" id="meHelp">${ic("phone")}Help</button><a class="btn ghost" href="../">← Website</a><button class="btn bad" id="out">Sign out</button></div>`, "center");
+    $("meHelp").onclick = () => { el.remove(); helpSheet(); };
+    $("out").onclick = async () => { el.remove(); if (API) { if (pendingOps().ops.length) { await flush(); if (pendingOps().ops.length && !confirm("Some changes are not saved online yet (no internet). Sign out anyway? They will be lost.")) return; } api("logout").catch(() => {}); endSession(); return; }
+      log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); }; };
+  $("thB").onclick = () => { setTheme(night ? "day" : "night"); shell(); };
   $("lang").onchange = e => { try { localStorage.setItem("rgm_lang", e.target.value); } catch (x) {} shell(); };
-  $("helpB").onclick = helpSheet; $("bellB").onclick = bellSheet;
-  $("out").onclick = async () => { if (API) { if (pendingOps().ops.length) { await flush(); if (pendingOps().ops.length && !confirm("Some changes are not saved online yet (no internet). Sign out anyway? They will be lost.")) return; } api("logout").catch(() => {}); endSession(); return; }
-    log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); };
+  $("helpB").onclick = helpSheet; $("bellB").onclick = bellSheet; $("tkB").onclick = bellSheet;
   syncPill();
   if (!tabs.some(t => t[0] === view)) view = tabs[0][0];
   ({ dash, members, payments, check, follow, forms, requests, attend, staff, expenses, analytics, reports, compete, music, grow, audit, settings })[view]();
   if (window.I18N) I18N.apply(document.body, lang());
 }
-function go(v){ view = v; shell(); scrollTo(0, 0); }
+const theme = () => { try { return localStorage.getItem("rgm_theme") || (new Date().getHours() >= 19 || new Date().getHours() < 6 ? "night" : "day"); } catch (e) { return "day"; } };
+function setTheme(t){ try { localStorage.setItem("rgm_theme", t); } catch (e) {} document.documentElement.dataset.theme = t; if (window.RGM_BG) RGM_BG.redraw(); }
+document.documentElement.dataset.theme = theme();
+function go(v){ view = v; shell(); if (window.RGM_LENIS) RGM_LENIS.scrollTo(0, { immediate: true }); else scrollTo(0, 0); }
 const lang = () => { try { return localStorage.getItem("rgm_lang") || "en"; } catch (e) { return "en"; } };
 const top = (t, sub, acts = "") => `<div class="top"><div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="acts">${acts}</div></div>`;
 
@@ -311,7 +323,7 @@ function members(){
   $("mf").onclick = e => { const b = e.target.closest("button"); if (!b) return; mFilter = b.dataset.f; members(); };
   $("addM").onclick = () => memberForm(); draw();
 }
-function sheet(html){ const el = document.createElement("div"); el.className = "sheet"; el.innerHTML = `<div class="in">${html}</div>`; document.body.appendChild(el);
+function sheet(html, mode){ const el = document.createElement("div"); el.className = "sheet" + (mode ? " " + mode : ""); el.setAttribute("data-lenis-prevent", ""); el.innerHTML = `<div class="in">${html}</div>`; document.body.appendChild(el);
   el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-x]")) el.remove(); }); return el; }
 function memberSheet(id){
   const m = S.members.find(x => x.id === id); if (!m) return; const s = statusOf(m);
