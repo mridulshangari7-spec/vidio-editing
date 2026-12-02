@@ -171,7 +171,7 @@ tr.void td.keep{text-decoration:none}
   body,.card,.kpi{background:#fff}
 }
 .person span:not(.av){white-space:normal}
-.syncpill{position:fixed;left:24px;bottom:100px;z-index:45;font-size:12px;font-weight:600;padding:5px 10px 5px 22px;border-radius:999px;background:#fff;border:1px solid var(--hair);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.syncpill{position:fixed;left:266px;top:24px;z-index:45;font-size:12px;font-weight:600;padding:5px 10px 5px 22px;border-radius:999px;background:#fff;border:1px solid var(--hair);box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .syncpill::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:currentColor}
 .syncpill.ok{color:var(--ok)}.syncpill.warn{color:#b45309}.syncpill.bad{color:var(--bad)}
 @media (max-width:900px){.syncpill{left:auto;right:10px;bottom:calc(74px + env(safe-area-inset-bottom))}}
