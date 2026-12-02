@@ -415,3 +415,63 @@ html{background:#1f7f99}[data-theme="night"]{background:#081a27}
 [data-theme="day"] .etile.big,:root .etile.big{background:rgba(8,55,80,.26)}
 [data-theme="night"] .etile.big{background:rgba(31,111,134,.22)}
 .langrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.langrow button{height:36px;padding:0 14px;border-radius:999px;background:var(--field);font-weight:500;box-shadow:inset 0 0 0 1px var(--hair)}.langrow button.on{background:#0b0f14;color:#fff}
+.more{display:flex;margin:14px auto 4px;height:44px;padding:0 22px}
+
+/* ============ v2: bigger, sharper, real liquid glass ============ */
+:root,[data-theme="day"]{--glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.2);--sheen:linear-gradient(140deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.28) 45%,rgba(255,255,255,.18) 100%);--edge:rgba(255,255,255,.85);--field:rgba(255,255,255,.78);--ink:#08121a;--soft:rgba(8,18,26,.62);--faint:rgba(8,18,26,.45)}
+[data-theme="night"]{--glass:rgba(12,18,26,.58);--glass2:rgba(31,111,134,.2);--sheen:linear-gradient(140deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 45%,rgba(255,255,255,.02) 100%);--edge:rgba(255,255,255,.16);--field:rgba(255,255,255,.08)}
+body{font-size:15.5px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.card,.kpi,.etile,.tile,.sumbox,.receipt,.gp,.dock,.sheet .in,.login .box,.chips button,.search,.ht button,.ht a{
+  background-color:var(--glass);background-image:var(--sheen);
+  -webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);
+  box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px rgba(255,255,255,.28),0 30px 60px -30px rgba(4,30,48,.5),0 8px 20px -12px rgba(4,30,48,.25)}
+[data-theme="night"] .card,[data-theme="night"] .kpi,[data-theme="night"] .etile,[data-theme="night"] .tile,[data-theme="night"] .gp,[data-theme="night"] .dock,[data-theme="night"] .sheet .in{box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 60px -30px rgba(0,0,0,.7)}
+/* bigger everything */
+.main{max-width:1280px;padding:104px 26px 150px}
+.top{margin-bottom:22px}.top h1{font-size:clamp(38px,4.6vw,64px)}.top p{font-size:15.5px}
+.ehead{margin-bottom:22px}.ehead h1{font-size:clamp(40px,5.4vw,78px)}.ehead p{font-size:16px;margin-top:8px}
+.card{padding:24px;border-radius:32px}.card h3{font-size:19px;margin-bottom:12px}
+.kpi{padding:22px;border-radius:30px}.kpi span{font-size:14.5px}.kpi b{font-size:32px}.kpi small{font-size:13px}
+.kpis{gap:16px;margin-bottom:18px}.grid{gap:18px}
+.etiles{gap:18px}
+.etile{min-height:184px;padding:22px;border-radius:34px}
+.etile .emo{width:58px;height:58px;border-radius:18px;font-size:30px;background:var(--field);box-shadow:inset 0 1px 0 var(--edge)}
+.etile .el{font-size:16px;margin-top:14px}.etile b{font-size:38px;line-height:1.1}.etile small{font-size:13.5px}
+.etile.big b{font-size:52px}
+.etile:hover{transform:translateY(-4px) scale(1.01)}
+td{padding:14px 8px;font-size:15px}th{font-size:12px;padding:10px 8px}
+.person b{font-size:15.5px}.av{width:40px;height:40px;font-size:14px}
+.btn{height:46px;padding:0 22px;font-size:15.5px}.btn.sm{height:36px;font-size:14px;padding:0 15px}
+.gp{height:48px;padding:0 18px;font-size:15px}.gc{width:48px}.brandp img,.me .av{width:38px;height:38px}
+.sw{width:70px;height:40px}.sw i{width:34px;height:34px}.sw.on i{transform:translateX(30px)}
+.dock{padding:8px;bottom:20px}.dock button{min-width:92px;height:66px;font-size:13px}.dock button svg{width:25px;height:25px}
+.chips button{height:40px;padding:0 18px;font-size:14.5px}
+.search{height:48px}.search input{font-size:15.5px}
+.f{font-size:14px}.f input,.f select,.f textarea{height:50px;font-size:16px;border-radius:16px}
+.sheet .in{padding:26px}.sheet h2{font-size:26px}
+.al{padding:14px 4px}.al b{font-size:15.5px}.al span{font-size:14px}
+.tile{padding:18px 8px;font-size:14px}.tile .ti{width:50px;height:50px}.tile svg{width:24px;height:24px}
+.ticker{height:48px}.ticker .tk-t{font-size:14.5px}
+.mrow{padding:12px 0;font-size:15px}
+/* crisp images */
+img{image-rendering:auto}
+.brandp img,.hh img,.jh img,.brand img{object-fit:cover}
+@media (max-width:1100px){.etiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:900px){
+  .main{padding:84px 14px 130px}
+  .top h1{font-size:34px}.ehead h1{font-size:40px}
+  .etiles{gap:12px}.etile{min-height:150px;padding:16px;border-radius:28px}.etile .emo{width:48px;height:48px;font-size:25px;border-radius:15px}
+  .etile b{font-size:28px}.etile.big b{font-size:36px}.etile .el{font-size:14.5px;margin-top:10px}
+  .card{padding:18px;border-radius:28px}.kpi b{font-size:26px}
+  .gp{height:44px}.gc{width:44px}.brandp img,.me .av{width:34px;height:34px}
+  .dock{bottom:12px;padding:6px;left:10px;right:10px;transform:none}.dock button{min-width:0;flex:1;height:62px;font-size:12px;padding:0 2px}
+  td{padding:12px 6px;font-size:14.5px}
+}
+.top p,.ehead p{text-shadow:0 1px 14px rgba(0,30,50,.55);font-weight:500}
+.top h1,.ehead h1{text-shadow:0 2px 30px rgba(0,30,50,.35)}
+.gc svg,.gp.gc svg{width:21px;height:21px}.bell svg{width:21px;height:21px}
+html[data-theme="night"]{--ink:#f2f6f8;--soft:rgba(242,246,248,.68);--faint:rgba(242,246,248,.46);--hair:rgba(255,255,255,.1);--card:rgba(12,18,26,.58);--card2:rgba(30,36,46,.6)}
+html[data-theme="day"]{--ink:#08121a;--soft:rgba(8,18,26,.62);--faint:rgba(8,18,26,.45)}
+.gp.gc{padding:0;width:48px;justify-content:center}.gp svg{flex:none}
+@media (max-width:900px){.gp.gc{width:44px}}
+@media (min-width:901px){.me{padding:0 16px 0 5px}}

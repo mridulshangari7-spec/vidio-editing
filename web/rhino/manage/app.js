@@ -57,10 +57,12 @@ async function api(action, body = {}){
 function load(){
   if (API) { try { S = JSON.parse(localStorage.getItem(LIVE)); snap = JSON.parse(localStorage.getItem(SNAP)) || snap; } catch (e) {} if (!S || !S.v) S = emptyState(); lastPull = S._pulled || 0; return; }
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.v) { S = makeDemo(); save(); } }
-function save(noSync){
+let DV = 0;   // data version: bumps on every change so cached lookups refresh
+function save(noSync){ DV++;
   try { if (API) { localStorage.setItem(LIVE, JSON.stringify(S)); localStorage.setItem(SNAP, JSON.stringify(snap)); } else localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Could not save on this device"); }
   if (API && !noSync && U) { clearTimeout(save.t); save.t = setTimeout(flush, 400); } }
-function pendingOps(){ const ops = []; SYNC_COLS.forEach(c => { const sc = snap.c[c] || {}; (S[c] || []).forEach(r => { if (r && r.id && sc[r.id] !== JSON.stringify(r)) ops.push({ col: c, rec: r }); }); });
+function pendingOps(){ return memo("ops", pendingOps0); }
+function pendingOps0(){ const ops = []; SYNC_COLS.forEach(c => { const sc = snap.c[c] || {}; (S[c] || []).forEach(r => { if (r && r.id && sc[r.id] !== JSON.stringify(r)) ops.push({ col: c, rec: r }); }); });
   const kv = {}; if (isOwner()) SYNC_KV.forEach(k => { if (S[k] !== undefined && snap.kv[k] !== JSON.stringify(S[k])) kv[k] = S[k]; }); return { ops, kv }; }
 function putRec(c, rec){ const a = S[c] = S[c] || [], i = a.findIndex(x => x.id === rec.id); if (i >= 0) a[i] = rec; else a.push(rec); (snap.c[c] = snap.c[c] || {})[rec.id] = JSON.stringify(rec); }
 async function flush(){
@@ -102,13 +104,23 @@ function sendNtfy(title, message, priority){ const n = S.notify || {}; if (!n.to
   return fetch("https://ntfy.sh/", { method: "POST", body: JSON.stringify({ topic: n.topic, title, message, priority: priority || 3 }) }).then(r => r.ok).catch(() => false); }
 function log(action, detail){ const k = NKIND[action]; if (k && !API && !(S.notify && S.notify.mute && S.notify.mute[k[0]])) sendNtfy(k[1], `${detail}\nby ${U ? U.name : "—"}`, k[2]);
   S.audit.push({ id: uid("l"), ts: Date.now(), who: U ? U.name : "System", role: U ? U.role : "", action, detail }); }
-const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : (S.staff.find(s => s.id === id) || {}).name || "—";
-const member = id => S.members.find(m => m.id === id) || { name: "Deleted member", phone: "" };
-const plan = id => S.plans.find(p => p.id === id) || { name: id, price: 0, months: 1 };
-const live = () => S.payments.filter(p => !p.void);
+/* fast lookups, rebuilt only when data changes */
+let IX = null, IXV = -1, IXS = null;
+function ix(){ if (IX && IXV === DV && IXS === S) return IX;
+  const mem = new Map(), pl = new Map(), st = new Map(), byMem = new Map(), paid = new Map(), lastV = new Map(), lv = [];
+  S.members.forEach(m => mem.set(m.id, m)); S.plans.forEach(p => pl.set(p.id, p)); S.staff.forEach(x => st.set(x.id, x));
+  S.payments.forEach(p => { let a = byMem.get(p.memberId); if (!a) byMem.set(p.memberId, a = []); a.push(p); if (!p.void) { lv.push(p); paid.set(p.memberId, (paid.get(p.memberId) || 0) + (+p.amount || 0)); } });
+  S.visits.forEach(v => { const c = lastV.get(v.memberId); if (!c || v.date > c) lastV.set(v.memberId, v.date); });
+  IX = { mem, pl, st, byMem, paid, lastV, live: lv, memo: {} }; IXV = DV; IXS = S; return IX; }
+const memo = (k, fn) => { const m = ix().memo; return k in m ? m[k] : (m[k] = fn()); };
+const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : (ix().st.get(id) || {}).name || "—";
+const member = id => ix().mem.get(id) || { name: "Deleted member", phone: "" };
+const plan = id => ix().pl.get(id) || { name: id, price: 0, months: 1 };
+const live = () => ix().live;
 const planTo = (from, p) => p.days ? addD(from, p.days - 1) : addD(addM(from, p.months), -1);
 const activePlans = () => S.plans.filter(p => p.active !== false);
-const statusOf = m => { if (!m.end) return { k: "none", t: "No plan", c: "" };
+const statusOf = m => { const c = ix().stat || (ix().stat = new Map()); let r = c.get(m); if (!r) { r = status0(m); c.set(m, r); } return r; };
+const status0 = m => { if (!m.end) return { k: "none", t: "No plan", c: "" };
   const left = daysBetween(TODAY, m.end);
   if (left < 0) return { k: "expired", t: `Expired ${fmtS(m.end)}`, c: "bad", left };
   if (left <= 7) return { k: "expiring", t: left === 0 ? "Ends today" : `${left} day${left > 1 ? "s" : ""} left`, c: "warn", left };
@@ -118,7 +130,7 @@ const inRange = (d, a, b) => d >= a && d <= b;
 function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600); }
 const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}?text=${encodeURIComponent(text)}`;
 
-const lastVisit = id => S.visits.reduce((m, v) => v.memberId === id && v.date > m ? v.date : m, "");
+const lastVisit = id => ix().lastV.get(id) || "";
 const nextBday = dob => { if (!dob) return null; const t = today(), [, mo, d] = dob.split("-").map(Number); let b = new Date(t.getFullYear(), mo - 1, d); if (b < t) b = new Date(t.getFullYear() + 1, mo - 1, d); return Math.round((b - t) / 864e5); };
 const ageOf = dob => { if (!dob) return ""; const b = D(dob), t = today(); let a = t.getFullYear() - b.getFullYear(); if (t < new Date(t.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
 function birthdays(within){ const out = [];
@@ -131,18 +143,20 @@ function anniversaries(within){ const out = [], t = today();
     if (m.joined && n !== null && n <= within && n !== 365 && D(m.joined) < addD(t, -300)) out.push({ who: m, kind: "gym", n, yrs: Math.max(1, Math.round((addD(t, n) - D(m.joined)) / 3.156e10)) });
     const a = nextBday(m.anniv); if (a !== null && a <= within) out.push({ who: m, kind: "wedding", n: a }); });
   return out.sort((a, b) => a.n - b.n); }
-function notComing(){ const cut = iso(addD(today(), -7));
+function notComing(){ return memo("gone", notComing0); }
+function notComing0(){ const cut = iso(addD(today(), -7));
   return S.members.filter(m => ["active", "expiring"].includes(statusOf(m).k)).map(m => ({ m, last: lastVisit(m.id) || m.start })).filter(x => x.last && x.last < cut).sort((a, b) => a.last.localeCompare(b.last)); }
 
 /* ---------- alerts: what the owner should look at ---------- */
-function alerts(){
+function alerts(){ return memo("alerts", alerts0); }
+function alerts0(){
   const out = [], since = iso(addD(today(), -30));
   S.payments.filter(p => p.void && (p.voidAt || p.date) >= since).forEach(p => out.push({ lvl: "bad", t: `Receipt ${p.no} cancelled by ${staffName(p.voidBy)}`, s: `${inr(p.amount)} ${p.mode} from ${member(p.memberId).name}. Reason: “${p.voidReason}”`, d: p.voidAt || p.date }));
   S.payments.filter(p => !p.void && p.discount > S.settings.discountLimit && p.date >= since).forEach(p => out.push({ lvl: "warn", t: `Big discount ${inr(p.discount)} by ${staffName(p.by)}`, s: `${member(p.memberId).name}, ${plan(p.planId).name}. Reason: “${p.discReason || "none"}”`, d: p.date }));
   S.closings.filter(c => c.diff && c.date >= since).forEach(c => out.push({ lvl: c.diff < 0 ? "bad" : "warn", t: `Cash ${c.diff < 0 ? "short" : "extra"} ${inr(Math.abs(c.diff))} on ${fmtS(c.date)}`, s: `Should be ${inr(c.expected)}, counted ${inr(c.counted)} by ${staffName(c.by)}${c.note ? ". “" + c.note + "”" : ""}`, d: c.date }));
   for (let i = 1; i <= 10; i++) { const d = iso(addD(today(), -i)); const cashIn = sum(S.payments.filter(p => p.date === d && p.mode === "Cash" && !p.void), p => p.amount);
     if (cashIn && !S.closings.some(c => c.date === d) && d >= (S.settings.liveSince || "")) out.push({ lvl: "warn", t: `Cash not closed on ${fmtS(d)}`, s: `${inr(cashIn)} cash came in, nobody counted it at day end`, d }); }
-  const bad = {}; S.visits.filter(v => v.date >= since).forEach(v => { const m = member(v.memberId); const paid = S.payments.some(p => !p.void && p.memberId === m.id && !plan(p.planId).pt && p.planId !== "PT" && inRange(v.date, p.from, p.to)) || (m.periods || []).some(x => inRange(v.date, x[0], x[1]));
+  const bad = {}; S.visits.filter(v => v.date >= since).forEach(v => { const m = member(v.memberId); const paid = (ix().byMem.get(m.id) || []).some(p => !p.void && !plan(p.planId).pt && p.planId !== "PT" && inRange(v.date, p.from, p.to)) || (m.periods || []).some(x => inRange(v.date, x[0], x[1]));
     if (!paid) (bad[m.id] = bad[m.id] || []).push(v); });
   Object.entries(bad).forEach(([id, vs]) => { const m = member(id); vs.sort((a, b) => b.date.localeCompare(a.date)); const by = [...new Set(vs.map(v => staffName(v.by)))].join(", ");
     out.push({ lvl: "bad", t: `${m.name} trained ${vs.length} time${vs.length > 1 ? "s" : ""} without a paid membership`, s: `Last on ${fmtS(vs[0].date)}, checked in by ${by}. No paid plan covers ${vs.length > 1 ? "these days" : "this day"}. Fee may have been taken and not entered`, d: vs[0].date }); });
@@ -306,7 +320,7 @@ function salaryDue(){ const out = [];
   return out.sort((a, b) => a.payOn.localeCompare(b.payOn)); }
 
 /* ---------- MEMBERS ---------- */
-let mFilter = "all", mQ = "";
+let mFilter = "all", mQ = "", mLimit = 60;
 function members(){
   const M = $("main");
   const counts = { all: S.members.length }; S.members.forEach(m => { const k = statusOf(m).k; counts[k] = (counts[k] || 0) + 1; });
@@ -314,13 +328,16 @@ function members(){
     `<div class="bar"><label class="search">${ic("search")}<input id="mq" placeholder="Search name, phone or ID" value="${esc(mQ)}"></label>
     <div class="chips" id="mf">${[["all", "All"], ["active", "Active"], ["expiring", "Expiring"], ["expired", "Expired"]].map(([k, t]) => `<button data-f="${k}" class="${mFilter === k ? "on" : ""}">${t} ${counts[k] || 0}</button>`).join("")}</div></div>
     <div class="card" id="mlist"></div>`;
-  const draw = () => { const q = mQ.toLowerCase(); const list = S.members.filter(m => (mFilter === "all" || statusOf(m).k === mFilter) && (!q || (m.name + m.phone + m.code).toLowerCase().includes(q)))
-      .sort((a, b) => (statusOf(a).left ?? 9999) - (statusOf(b).left ?? 9999));
+  const RANK = { expiring: 0, active: 1, expired: 2, none: 3 };
+  const draw = () => { const q = mQ.toLowerCase(); const all = S.members.filter(m => (mFilter === "all" || statusOf(m).k === mFilter) && (!q || (m.name + m.phone + m.code).toLowerCase().includes(q)))
+      .sort((a, b) => { const x = statusOf(a), y = statusOf(b); return RANK[x.k] - RANK[y.k] || (x.k === "expired" ? (y.left ?? 0) - (x.left ?? 0) : (x.left ?? 9999) - (y.left ?? 9999)); });
+    const list = all.slice(0, mLimit);
     $("mlist").innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>Member</th><th>Plan</th><th>Valid till</th><th class="r">Paid total</th><th class="hide-m">Phone</th><th>Trainer</th></tr></thead><tbody>${list.map(m => { const s = statusOf(m);
-      return `<tr class="click" data-m="${m.id}"><td><div class="person">${avatar(m.name)}<div><b>${esc(m.name)}</b><span>${esc(m.code)} · since ${fmtS(m.joined)}</span></div></div></td><td>${esc(plan(m.plan).name)}</td><td><span class="tag ${s.c}">${s.t}</span></td><td class="r num">${inr(sum(live().filter(p => p.memberId === m.id), p => p.amount))}</td><td class="hide-m">${esc(m.phone)}</td><td>${m.trainer ? esc(staffName(m.trainer).split(" ")[0]) : "—"}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="empty">No members match</p>';
-    bindCommon($("mlist")); };
-  $("mq").oninput = e => { mQ = e.target.value; draw(); };
-  $("mf").onclick = e => { const b = e.target.closest("button"); if (!b) return; mFilter = b.dataset.f; members(); };
+      return `<tr class="click" data-m="${m.id}"><td><div class="person">${avatar(m.name)}<div><b>${esc(m.name)}</b><span>${esc(m.code)} · since ${fmtS(m.joined)}</span></div></div></td><td>${esc(plan(m.plan).name)}</td><td><span class="tag ${s.c}">${s.t}</span></td><td class="r num">${inr((ix().paid.get(m.id) || 0))}</td><td class="hide-m">${esc(m.phone)}</td><td>${m.trainer ? esc(staffName(m.trainer).split(" ")[0]) : "—"}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="empty">No members match</p>';
+    if (all.length > list.length) $("mlist").insertAdjacentHTML("beforeend", `<button class="btn ghost more" id="mMore">Show more (${all.length - list.length} left)</button>`);
+    bindCommon($("mlist")); if ($("mMore")) $("mMore").onclick = () => { mLimit += 150; draw(); }; };
+  $("mq").oninput = e => { mQ = e.target.value; mLimit = 60; clearTimeout(draw.t); draw.t = setTimeout(draw, 120); };
+  $("mf").onclick = e => { const b = e.target.closest("button"); if (!b) return; mFilter = b.dataset.f; mLimit = 60; members(); };
   $("addM").onclick = () => memberForm(); draw();
 }
 function sheet(html, mode){ const el = document.createElement("div"); el.className = "sheet" + (mode ? " " + mode : ""); el.setAttribute("data-lenis-prevent", ""); el.innerHTML = `<div class="in">${html}</div>`; document.body.appendChild(el);
@@ -415,7 +432,7 @@ function receiptSheet(id, fresh){
 }
 
 /* ---------- PAYMENTS ---------- */
-let pRange = "month", pMode = "all", pBy = "all", pQ = "";
+let pRange = "month", pMode = "all", pBy = "all", pQ = "", pLimit = 150;
 function rangeOf(k){ const t = today();
   if (k === "today") return [TODAY, TODAY];
   if (k === "week") return [iso(addD(t, -6)), TODAY];
@@ -434,9 +451,9 @@ function payments(){
     <select id="pb" class="btn ghost sm"><option value="all">Everyone</option>${["owner", ...S.staff.filter(s => ["Manager", "Front desk"].includes(s.role)).map(s => s.id)].map(x => `<option value="${x}" ${pBy === x ? "selected" : ""}>${esc(staffName(x))}</option>`).join("")}</select>
     <label class="search" style="min-width:180px">${ic("search")}<input id="pq" placeholder="Member or receipt no." value="${esc(pQ)}"></label></div>
   <div class="kpis"><div class="kpi dark"><span>Total</span><b class="num">${inr(sum(ok, p => p.amount))}</b><small>${ok.length} receipts</small></div><div class="kpi"><span>Cash</span><b class="num">${inr(cash)}</b></div><div class="kpi"><span>UPI + Card</span><b class="num">${inr(sum(ok, p => p.amount) - cash)}</b></div><div class="kpi ${list.length - ok.length ? "bad" : ""}"><span>Cancelled</span><b>${list.length - ok.length}</b><small>${inr(sum(list.filter(p => p.void), p => p.amount))}</small></div></div>
-  <div class="card">${list.length ? `<div class="tw"><table><thead><tr><th>Receipt</th><th>Date</th><th>Member</th><th>Plan & period</th><th>Mode</th><th>By</th><th class="r">Amount</th></tr></thead><tbody>${list.map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}</td><td>${fmtS(p.date)}</td><td>${esc(member(p.memberId).name)}</td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.from)} → ${fmtS(p.to)}</span></td><td>${esc(p.mode)}</td><td>${esc(staffName(p.by).split(" ")[0])}</td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount) + (p.discount ? `<br><span class="tag warn">−${inr(p.discount)}</span>` : "")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No receipts in this range</p>'}</div>`;
-  bindCommon(M);
-  $("pr").onclick = e => { const x = e.target.closest("button"); if (!x) return; pRange = x.dataset.r; payments(); };
+  <div class="card">${list.length ? `<div class="tw"><table><thead><tr><th>Receipt</th><th>Date</th><th>Member</th><th>Plan & period</th><th>Mode</th><th>By</th><th class="r">Amount</th></tr></thead><tbody>${list.slice(0, pLimit).map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}</td><td>${fmtS(p.date)}</td><td>${esc(member(p.memberId).name)}</td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.from)} → ${fmtS(p.to)}</span></td><td>${esc(p.mode)}</td><td>${esc(staffName(p.by).split(" ")[0])}</td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount) + (p.discount ? `<br><span class="tag warn">−${inr(p.discount)}</span>` : "")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No receipts in this range</p>'}${list.length > pLimit ? `<button class="btn ghost more" id="pMore">Show more (${list.length - pLimit} left)</button>` : ""}</div>`;
+  bindCommon(M); if ($("pMore")) $("pMore").onclick = () => { pLimit += 200; payments(); };
+  $("pr").onclick = e => { const x = e.target.closest("button"); if (!x) return; pRange = x.dataset.r; pLimit = 150; payments(); };
   $("pm").onchange = e => { pMode = e.target.value; payments(); }; $("pb").onchange = e => { pBy = e.target.value; payments(); };
   $("pq").oninput = e => { pQ = e.target.value; clearTimeout(payments.t); payments.t = setTimeout(() => { payments(); const i = $("pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("pc").onclick = () => collect(); $("close").onclick = () => cashClose();
@@ -647,13 +664,13 @@ function reports(){
     <div class="card"><h3>Discounts & cancels</h3><div class="mrow"><span>Discounts given</span><b>${inr(sum(lp, p => p.discount || 0))}</b></div><div class="mrow"><span>Receipts cancelled</span><b>${all.filter(p => p.void).length} · ${inr(sum(all.filter(p => p.void), p => p.amount))}</b></div><div class="mrow"><span>Cash short (closings)</span><b>${inr(sum(S.closings.filter(c => inRange(c.date, rFrom, rTo) && c.diff < 0), c => c.diff))}</b></div><div class="mrow"><span>Visits without a valid fee</span><b>${A.filter(a => /without a paid/.test(a.t) && inRange(a.d, rFrom, rTo)).length}</b></div></div>
   </div>
   <div class="card" style="margin-top:14px"><h3>Profit & loss <small>month by month</small></h3>${plTable()}</div>
-  <div class="card" style="margin-top:14px"><h3>Member ledger <small>who paid what, for which dates</small></h3><div class="tw"><table><thead><tr><th>Member</th><th>Receipt</th><th>Paid on</th><th>Plan</th><th>Period</th><th>Mode</th><th>Collected by</th><th class="r">Amount</th></tr></thead><tbody>${all.sort((a, b) => a.date.localeCompare(b.date)).map(p => `<tr class="${p.void ? "void" : ""}"><td>${esc(member(p.memberId).name)}</td><td>${esc(p.no)}</td><td>${fmtS(p.date)}</td><td>${esc(plan(p.planId).name)}</td><td>${fmtS(p.from)} → ${fmtS(p.to)}</td><td>${esc(p.mode)}</td><td>${esc(staffName(p.by))}</td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No payments</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>Member ledger <small>who paid what, for which dates</small></h3><div class="tw"><table><thead><tr><th>Member</th><th>Receipt</th><th>Paid on</th><th>Plan</th><th>Period</th><th>Mode</th><th>Collected by</th><th class="r">Amount</th></tr></thead><tbody>${all.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 300).map(p => `<tr class="${p.void ? "void" : ""}"><td>${esc(member(p.memberId).name)}</td><td>${esc(p.no)}</td><td>${fmtS(p.date)}</td><td>${esc(plan(p.planId).name)}</td><td>${fmtS(p.from)} → ${fmtS(p.to)}</td><td>${esc(p.mode)}</td><td>${esc(staffName(p.by))}</td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No payments</td></tr>'}</tbody></table></div>${all.length > 300 ? `<p class="empty">Showing the latest 300 of ${all.length}. Use “Payments CSV” to get all.</p>` : ""}</div>
   <div class="card" style="margin-top:14px"><h3>All alerts <small>${A.length}</small></h3>${A.map(a => `<div class="al ${a.lvl}"><i>${a.lvl === "bad" ? "!" : "?"}</i><div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div><small>${fmtS(a.d)}</small></div>`).join("") || '<p class="empty">All clear</p>'}</div>`;
   $("rr").onclick = e => { const x = e.target.closest("button"); if (!x) return; [rFrom, rTo] = rangeOf(x.dataset.r); reports(); };
   $("rf").onchange = e => { rFrom = e.target.value; reports(); }; $("rt").onchange = e => { rTo = e.target.value; reports(); };
   $("csvP").onclick = () => csv(`rhinos-payments-${rFrom}-to-${rTo}.csv`, [["Receipt", "Date", "Member", "Member ID", "Phone", "Plan", "From", "To", "Plan price", "Discount", "Discount reason", "Amount", "Mode", "Collected by", "Cancelled", "Cancel reason"],
     ...all.map(p => { const m = member(p.memberId); return [p.no, p.date, m.name, m.code, m.phone, plan(p.planId).name, p.from, p.to, p.list, p.discount, p.discReason, p.amount, p.mode, staffName(p.by), p.void ? "Yes" : "", p.voidReason || ""]; })]);
-  $("csvM").onclick = () => csv("rhinos-members.csv", [["Member ID", "Name", "Phone", "Joined", "Plan", "Start", "End", "Status", "Trainer", "Total paid"], ...S.members.map(m => [m.code, m.name, m.phone, m.joined, plan(m.plan).name, m.start, m.end, statusOf(m).t, m.trainer ? staffName(m.trainer) : "", sum(live().filter(p => p.memberId === m.id), p => p.amount)])]);
+  $("csvM").onclick = () => csv("rhinos-members.csv", [["Member ID", "Name", "Phone", "Joined", "Plan", "Start", "End", "Status", "Trainer", "Total paid"], ...S.members.map(m => [m.code, m.name, m.phone, m.joined, plan(m.plan).name, m.start, m.end, statusOf(m).t, m.trainer ? staffName(m.trainer) : "", (ix().paid.get(m.id) || 0)])]);
 }
 function plTable(){ const rows = [];
   for (let k = 5; k >= 0; k--) { const ym = iso(addM(new Date(today().getFullYear(), today().getMonth(), 1), -k)).slice(0, 7), lp = live().filter(p => p.date.slice(0, 7) === ym);
@@ -742,7 +759,8 @@ function helpSheet(){
 const seenKey = () => "rgm_seen_" + (U ? U.role : "");
 const seenAt = () => { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } };
 const tsOf = (d, h = 10) => D(d).getTime() + h * 3600e3;
-function feed(){
+function feed(){ return memo("feed", feed0); }
+function feed0(){
   const out = [], since = iso(addD(today(), -7)), own = isOwner();
   S.payments.filter(p => p.date >= since).forEach(p => { const m = member(p.memberId);
     out.push(p.void ? { ic: "❌", t: `Receipt ${p.no} cancelled`, s: `${inr(p.amount)} from ${m.name}. Cancelled by ${staffName(p.voidBy)}: “${p.voidReason}”`, ts: p.ts ? p.ts + 1 : tsOf(p.voidAt || p.date, 20), go: "payments", lvl: "bad" }
