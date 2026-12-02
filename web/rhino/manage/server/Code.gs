@@ -60,7 +60,7 @@ function handle_(r) {
   switch (r.action) {
     case "pull": return pull_(u, +r.since || 0);
     case "push": return push_(u, r.ops || [], r.kv || {});
-    case "notifyTest": if (u.role !== "owner") throw new Error("Owner only"); notify_("✅ Rhino's Gym notifications are ON", "You will get a pop-up for every payment, cancelled receipt, cash count, expense, form and complaint.", { priority: 4, tags: "tada" }); return { ok: true };
+    case "notifyTest": if (u.role !== "owner") throw new Error("Owner only"); return { ok: true, result: notify_("✅ Rhino's Gym notifications are ON", "You will get a pop-up for every payment, cancelled receipt, cash count, expense, form and complaint.", { priority: 4, tags: "tada" }) };
     case "verifyOwnerPin": return { ok: String(r.pin) === String(kvGet_("settings").ownerPin) };
     case "import": return import_(u, r.data);
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
@@ -159,10 +159,18 @@ function push_(u, ops, kv) {
    Every important event pops up on the phone instantly, even when the gym app is closed. */
 function inr_(n) { n = Math.round(+n || 0); var s = String(Math.abs(n)), last = s.slice(-3), rest = s.slice(0, -3); if (rest) last = "," + last; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ","); return (n < 0 ? "-" : "") + "₹" + rest + last; }
 function notify_(title, body, opts) {
-  var n = kvGet_("notify"); if (!n || !n.topic || n.off) return; opts = opts || {};
-  if (opts.kind && n.mute && n.mute[opts.kind]) return;
-  UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
+  var n = kvGet_("notify"); if (!n || !n.topic || n.off) return { skipped: true }; opts = opts || {};
+  if (opts.kind && n.mute && n.mute[opts.kind]) return { skipped: true };
+  var out = {};
+  try { var r = UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true,
+      payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
+    out.json = r.getResponseCode(); out.jsonBody = r.getContentText().slice(0, 200); } catch (e) { out.json = "ERR " + e; }
+  if (out.json !== 200) {   // backup: plain-text publish
+    try { var r2 = UrlFetchApp.fetch("https://ntfy.sh/" + encodeURIComponent(n.topic), { method: "post", payload: title + "\n" + body, muteHttpExceptions: true,
+        headers: { "X-Priority": String(opts.priority || 3) } });
+      out.plain = r2.getResponseCode(); out.plainBody = r2.getContentText().slice(0, 200); } catch (e) { out.plain = "ERR " + e; } }
+  CacheService.getScriptCache().put("ntfy_last", JSON.stringify(out), 21600);
+  return out;
 }
 function notifyEvents_(u, events) {
   if (!events.length) return;
