@@ -227,3 +227,4 @@ select.ubtn{appearance:auto;padding:0 8px}
 .pq span{display:flex;flex-direction:column;font-weight:600}.pq small{font-weight:400;opacity:.6;font-size:12px}
 .pq .preq{display:block;margin-top:16px;padding:14px;border-radius:14px;background:#4ade80;color:#0f1a24;font-weight:600;font-size:14px;border:0}.pq .preq b{background:none;width:auto;height:auto;display:inline;font-size:13px;word-break:break-all}
 @media (max-width:800px){.pin2{grid-template-columns:1fr;padding-top:60px}.big2{font-size:70px}}
+.chk2{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:5px 0}.chk2 input{width:17px;height:17px}

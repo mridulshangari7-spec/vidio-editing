@@ -48,7 +48,7 @@ let S = null;
 const nextNo = () => "RG-" + String(S.payments.reduce((m, p) => Math.max(m, +(/^RG-(\d+)$/.exec(p.no) || [0, 0])[1]), 0) + 1).padStart(4, "0");
 /* Online mode: the gym's Google Sheet database (Apps Script). Without it, this is the demo that keeps data in this browser. */
 const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.getItem("rgm_api") || ""; } catch (e) {} return a; })();
-const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"], SYNC_KV = ["settings", "gym", "offers"];
+const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"], SYNC_KV = ["settings", "gym", "offers", "notify"];
 let snap = { c: {}, kv: {} }, lastPull = 0, busy = false, syncErr = "", pullT = null;
 const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone: "" }, settings: { discountLimit: 500, currency: "₹" }, plans: [], staff: [], members: [], payments: [], visits: [], expenses: [], salaryPays: [], advances: [], closings: [], audit: [], applications: [], offers: [], staffAtt: [], requests: [], songs: [], queue: [], comps: [], scores: [] });
 async function api(action, body = {}){
@@ -96,11 +96,18 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && U 
 addEventListener("online", () => { if (U && API) flush(); });
 let U = null;   // signed-in user: {role, staffId, name}
 const isOwner = () => U && U.role === "owner";
-function log(action, detail){ S.audit.push({ id: uid("l"), ts: Date.now(), who: U ? U.name : "System", role: U ? U.role : "", action, detail }); }
-const staffName = id => id === "owner" ? "Owner" : (S.staff.find(s => s.id === id) || {}).name || "—";
+const NKIND = { "Fee collected": ["payment", "💰 Fee collected", 3], "Receipt cancelled": ["cancel", "❌ Receipt cancelled", 5], "Cash closed": ["cash", "🧾 Cash counted", 4], "Expense added": ["expense", "💸 Expense", 3],
+  "Request added": ["request", "🛠️ New request", 4], "Form approved": ["form", "📝 Form approved", 2], "Salary paid": ["expense", "🧾 Salary paid", 2], "Staff in": ["staff", "🕘 Staff came in", 2] };
+function sendNtfy(title, message, priority){ const n = S.notify || {}; if (!n.topic || n.off) return Promise.resolve(false);
+  return fetch("https://ntfy.sh/", { method: "POST", body: JSON.stringify({ topic: n.topic, title, message, priority: priority || 3 }) }).then(r => r.ok).catch(() => false); }
+function log(action, detail){ const k = NKIND[action]; if (k && !API && !(S.notify && S.notify.mute && S.notify.mute[k[0]])) sendNtfy(k[1], `${detail}\nby ${U ? U.name : "—"}`, k[2]);
+  S.audit.push({ id: uid("l"), ts: Date.now(), who: U ? U.name : "System", role: U ? U.role : "", action, detail }); }
+const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : (S.staff.find(s => s.id === id) || {}).name || "—";
 const member = id => S.members.find(m => m.id === id) || { name: "Deleted member", phone: "" };
 const plan = id => S.plans.find(p => p.id === id) || { name: id, price: 0, months: 1 };
 const live = () => S.payments.filter(p => !p.void);
+const planTo = (from, p) => p.days ? addD(from, p.days - 1) : addD(addM(from, p.months), -1);
+const activePlans = () => S.plans.filter(p => p.active !== false);
 const statusOf = m => { if (!m.end) return { k: "none", t: "No plan", c: "" };
   const left = daysBetween(TODAY, m.end);
   if (left < 0) return { k: "expired", t: `Expired ${fmtS(m.end)}`, c: "bad", left };
@@ -134,8 +141,8 @@ function alerts(){
   S.payments.filter(p => !p.void && p.discount > S.settings.discountLimit && p.date >= since).forEach(p => out.push({ lvl: "warn", t: `Big discount ${inr(p.discount)} by ${staffName(p.by)}`, s: `${member(p.memberId).name}, ${plan(p.planId).name}. Reason: “${p.discReason || "none"}”`, d: p.date }));
   S.closings.filter(c => c.diff && c.date >= since).forEach(c => out.push({ lvl: c.diff < 0 ? "bad" : "warn", t: `Cash ${c.diff < 0 ? "short" : "extra"} ${inr(Math.abs(c.diff))} on ${fmtS(c.date)}`, s: `Should be ${inr(c.expected)}, counted ${inr(c.counted)} by ${staffName(c.by)}${c.note ? ". “" + c.note + "”" : ""}`, d: c.date }));
   for (let i = 1; i <= 10; i++) { const d = iso(addD(today(), -i)); const cashIn = sum(S.payments.filter(p => p.date === d && p.mode === "Cash" && !p.void), p => p.amount);
-    if (cashIn && !S.closings.some(c => c.date === d)) out.push({ lvl: "warn", t: `Cash not closed on ${fmtS(d)}`, s: `${inr(cashIn)} cash came in, nobody counted it at day end`, d }); }
-  const bad = {}; S.visits.filter(v => v.date >= since).forEach(v => { const m = member(v.memberId); const paid = S.payments.some(p => !p.void && p.memberId === m.id && p.planId !== "PT" && inRange(v.date, p.from, p.to));
+    if (cashIn && !S.closings.some(c => c.date === d) && d >= (S.settings.liveSince || "")) out.push({ lvl: "warn", t: `Cash not closed on ${fmtS(d)}`, s: `${inr(cashIn)} cash came in, nobody counted it at day end`, d }); }
+  const bad = {}; S.visits.filter(v => v.date >= since).forEach(v => { const m = member(v.memberId); const paid = S.payments.some(p => !p.void && p.memberId === m.id && !plan(p.planId).pt && p.planId !== "PT" && inRange(v.date, p.from, p.to)) || (m.periods || []).some(x => inRange(v.date, x[0], x[1]));
     if (!paid) (bad[m.id] = bad[m.id] || []).push(v); });
   Object.entries(bad).forEach(([id, vs]) => { const m = member(id); vs.sort((a, b) => b.date.localeCompare(a.date)); const by = [...new Set(vs.map(v => staffName(v.by)))].join(", ");
     out.push({ lvl: "bad", t: `${m.name} trained ${vs.length} time${vs.length > 1 ? "s" : ""} without a paid membership`, s: `Last on ${fmtS(vs[0].date)}, checked in by ${by}. No paid plan covers ${vs.length > 1 ? "these days" : "this day"}. Fee may have been taken and not entered`, d: vs[0].date }); });
@@ -276,7 +283,7 @@ function memberRows(list, mini){
 /* ---------- salary helpers ---------- */
 function commissionFor(s, ym){ return Math.round(sum(live().filter(p => p.planId === "PT" && (p.trainer || member(p.memberId).trainer) === s.id && p.date.slice(0, 7) === ym), p => p.amount) * (s.ptShare || 0) / 100); }
 function salaryDue(){ const out = [];
-  S.staff.filter(s => s.active).forEach(s => {
+  S.staff.filter(s => s.active && s.salary > 0).forEach(s => {
     for (let k = 1; k >= 0; k--) { const mo = addM(today(), -k), ym = iso(mo).slice(0, 7);
       if (S.salaryPays.some(p => p.staffId === s.id && p.month === ym)) continue;
       if (D(s.joined) > new Date(mo.getFullYear(), mo.getMonth() + 1, 0)) continue;
@@ -345,7 +352,7 @@ function collect(memberId){
   const el = sheet(`<h2>Collect fee<button class="x" data-x>✕</button></h2>
     <label class="f">Member<select id="cm"><option value="">Choose a member…</option>${S.members.slice().sort((a, b) => a.name.localeCompare(b.name)).map(m => `<option value="${m.id}" ${m.id === memberId ? "selected" : ""}>${esc(m.name)} · ${esc(m.code)} · ${esc(m.phone)}</option>`).join("")}</select></label>
     <div id="cst"></div>
-    <label class="f">Plan<select id="cp">${S.plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${inr(p.price)}</option>`).join("")}</select><small>The price comes from the plan. Only the owner can change plan prices.</small></label>
+    <label class="f">Plan<select id="cp">${activePlans().map(p => `<option value="${p.id}">${esc(p.name)} · ${inr(p.price)}</option>`).join("")}</select><small>The price comes from the plan. Only the owner can change plan prices.</small></label>
     <div class="two"><label class="f">From<input id="cf" type="date"></label><label class="f">Till<input id="ct" type="date" readonly></label></div>
     <div class="two"><label class="f">Discount (₹)<input id="cd" inputmode="numeric" value="0"><small>Above ${inr(lim)} needs the owner's PIN</small></label><label class="f">Payment mode<select id="cmode"><option>UPI</option><option>Cash</option><option>Card</option></select></label></div>
     <label class="f" id="crw" hidden>Reason for discount<input id="cr" placeholder="e.g. Festival offer, student"></label>
@@ -358,7 +365,7 @@ function collect(memberId){
     if (m) { const s = statusOf(m); $("cst").innerHTML = `<div class="status ${s.c || "warn"}" style="margin-top:10px"><div><b>${esc(m.name)}</b><span>${m.end ? `${esc(plan(m.plan).name)} ${s.k === "expired" ? "ended" : "valid till"} ${fmt(m.end)}` : "No plan yet"}</span></div></div>`; }
     else $("cst").innerHTML = "";
     if (!$("cf").dataset.touched) { const from = m && m.end && D(m.end) >= today() && !p.pt ? addD(D(m.end), 1) : today(); $("cf").value = iso(from); }
-    $("ct").value = iso(addD(addM(D($("cf").value), p.months), -1));
+    $("ct").value = iso(planTo(D($("cf").value), p));
     const d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
     $("crw").hidden = !d; $("cow").hidden = !(d > lim && !isOwner());
     $("s1").textContent = inr(p.price); $("s2").textContent = d ? "− " + inr(d) : "—"; $("s3").textContent = inr(p.price - d); };
@@ -531,7 +538,7 @@ function formSheet(id){
     if (m) Object.assign(m, info); else { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), phone: a.phone, joined: TODAY, plan: p.id, start: "", end: "", trainer: null, notes: "Joined by online form", ...info }; S.members.push(m); }
     if (a.pt) m.trainer = a.pt;
     const from = m.end && D(m.end) >= today() ? iso(addD(D(m.end), 1)) : TODAY, mode = $("am").value, made = [];
-    const mk = (pp, f) => { const r = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(addD(addM(D(f), pp.months), -1)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
+    const mk = (pp, f) => { const r = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(planTo(D(f), pp)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
     const r = mk(p, from); if (!m.start || statusOf(m).k === "expired" || !m.end) m.start = r.from; m.end = r.to; m.plan = p.id;
     if (a.pt) mk(plan("PT"), TODAY);
     Object.assign(a, { status: "approved", by: U.staffId, note: made.map(x => x.no).join(", ") });
@@ -658,7 +665,7 @@ function audit(){
 function settings(){
   const M = $("main"), st = S.settings;
   M.innerHTML = top("Settings", "Plans and prices, PINs, backup and importing real data") +
-  `<div class="grid g2"><div class="card"><h3>Membership plans <small>only the owner can change prices</small></h3><div class="tw"><table><tbody>${S.plans.map((p, i) => `<tr><td><input data-pn="${i}" value="${esc(p.name)}" style="border:0;font-weight:600;width:100%;background:none"></td><td class="r" style="width:90px"><input data-pm="${i}" value="${p.months}" inputmode="numeric" style="width:40px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px"> mo</td><td class="r" style="width:120px">₹<input data-pp="${i}" value="${p.price}" inputmode="numeric" style="width:80px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px"></td></tr>`).join("")}</tbody></table></div>
+  `<div class="grid g2"><div class="card"><h3>Membership plans <small>only the owner can change prices</small></h3><div class="tw"><table><tbody>${S.plans.map((p, i) => p.active === false ? "" : `<tr><td><input data-pn="${i}" value="${esc(p.name)}" style="border:0;font-weight:600;width:100%;background:none"></td><td class="r" style="width:90px"><input data-pm="${i}" value="${p.months}" inputmode="numeric" style="width:40px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px"> mo</td><td class="r" style="width:120px">₹<input data-pp="${i}" value="${p.price}" inputmode="numeric" style="width:80px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px"></td></tr>`).join("")}</tbody></table></div>
       <div class="acts" style="margin-top:10px"><button class="btn sm ghost" id="addP">${ic("plus")}Add plan</button><button class="btn sm acc" id="saveP">Save plans</button></div></div>
     <div class="card"><h3>Security</h3><div class="two"><label class="f">Owner PIN<input id="p0" value="${st.ownerPin}" maxlength="4" inputmode="numeric"></label><label class="f">Manager PIN<input id="p1" value="${st.managerPin}" maxlength="4" inputmode="numeric"></label></div>
       <div class="two"><label class="f">Front desk PIN<input id="p2" value="${st.deskPin}" maxlength="4" inputmode="numeric"></label><label class="f">Discount limit without owner (₹)<input id="dl" value="${st.discountLimit}" inputmode="numeric"></label></div>
@@ -666,6 +673,7 @@ function settings(){
   <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Come-back offers <small>sent to members who stop coming</small></h3><label class="f">One offer per line<textarea id="offs" rows="5">${esc((S.offers || []).join("\n"))}</textarea></label><button class="btn sm acc" id="saveO" style="margin-top:10px">Save offers</button></div>
     <div class="card"><h3>Client form & UPI</h3><label class="f">Gym's UPI ID (for the QR on the client form)<input id="upi" value="${esc(S.gym.upi || "")}" placeholder="e.g. rhinosgym@okaxis"><small>Leave empty until the owner gives the real UPI ID</small></label>
       <label class="f">Client form link<input readonly value="${formLink()}" onclick="this.select()"></label><div class="acts" style="margin-top:10px"><button class="btn sm acc" id="saveU">Save</button><a class="btn sm ghost" href="join.html" target="_blank">Open form</a></div></div></div>
+  ${notifyCard()}
   <div class="card" style="margin-top:14px"><h3>Data</h3><p style="color:var(--soft);font-size:13.5px">${S.demo ? "You are looking at <b>demo data</b>. When the gym's real records arrive, import them here (members CSV) or we load them for you." : "Real data."}</p>
     <div class="acts" style="margin-top:12px"><button class="btn ghost" id="bk">${ic("down")}Download backup</button>${API ? `<label class="btn ghost">Upload backup to online database<input id="rsLive" type="file" accept=".json" hidden></label>` : `<label class="btn ghost">Restore backup<input id="rs" type="file" accept=".json" hidden></label>`}<button class="btn ghost" id="tpl">${ic("down")}Members CSV template</button><label class="btn ghost">Import members CSV<input id="imp" type="file" accept=".csv" hidden></label>${API ? "" : S.demo ? '<button class="btn bad" id="clr">Start fresh (remove demo data)</button>' : '<button class="btn ghost" id="dem">Load demo data</button>'}</div></div>
   <div class="card" style="margin-top:14px"><h3>Online database <small>${API ? "connected" : "not connected"}</small></h3>
@@ -674,7 +682,7 @@ function settings(){
       <div class="acts" style="margin-top:12px"><button class="btn ghost" id="syncNow">Sync now</button><button class="btn ghost" id="demoUp">Fill with demo data (testing only)</button>${window.RGM_API ? "" : '<button class="btn ghost" id="disc">Disconnect this device</button>'}</div>`
     : `<p style="color:var(--soft);font-size:13.5px">Paste the gym's Apps Script web-app link to switch this device from demo to the real online database.</p><label class="f">Web-app link<input id="apiu" placeholder="https://script.google.com/macros/s/…/exec"></label><button class="btn sm acc" id="conn" style="margin-top:10px">Connect</button>`}</div>`;
   M.querySelectorAll("[data-pp],[data-pm],[data-pn]").forEach(i => i.oninput = () => {});
-  $("saveP").onclick = () => { S.plans.forEach((p, i) => { const np = +M.querySelector(`[data-pp="${i}"]`).value || p.price, nm = +M.querySelector(`[data-pm="${i}"]`).value || p.months, nn = M.querySelector(`[data-pn="${i}"]`).value.trim() || p.name;
+  $("saveP").onclick = () => { S.plans.forEach((p, i) => { if (!M.querySelector(`[data-pp="${i}"]`)) return; const np = +M.querySelector(`[data-pp="${i}"]`).value || p.price, nm = +M.querySelector(`[data-pm="${i}"]`).value || p.months, nn = M.querySelector(`[data-pn="${i}"]`).value.trim() || p.name;
       if (np !== p.price || nm !== p.months || nn !== p.name) log("Plan changed", `${p.name} ${inr(p.price)}/${p.months}mo → ${nn} ${inr(np)}/${nm}mo`); Object.assign(p, { price: np, months: nm, name: nn }); }); save(); toast("Plans saved"); };
   $("addP").onclick = () => { S.plans.push({ id: uid("P"), name: "New plan", months: 1, price: 1000, pt: false }); save(); settings(); };
   $("saveS").onclick = () => { const v = [$("p0").value, $("p1").value, $("p2").value]; if (v.some(x => !/^\d{4}$/.test(x))) return toast("PINs must be 4 digits");
@@ -682,6 +690,7 @@ function settings(){
   $("saveO").onclick = () => { S.offers = $("offs").value.split("\n").map(x => x.trim()).filter(Boolean); log("Offers changed", S.offers.length + " offers"); save(); toast("Offers saved"); };
   $("saveU").onclick = () => { S.gym.upi = $("upi").value.trim(); log("UPI ID changed", S.gym.upi || "(removed)"); save(); toast("Saved"); };
   $("bk").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `rhinos-backup-${TODAY}.json`; a.click(); log("Backup downloaded", ""); save(); };
+  bindNotify();
   if ($("conn")) $("conn").onclick = () => { const u = $("apiu").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return toast("Paste the full /exec link");
     localStorage.setItem("rgm_api", u); sessionStorage.clear(); location.reload(); };
   if ($("disc")) $("disc").onclick = () => { if (!confirm("Disconnect this device from the online database?")) return; localStorage.removeItem("rgm_api"); localStorage.removeItem(LIVE); localStorage.removeItem(SNAP); sessionStorage.clear(); location.reload(); };
@@ -959,6 +968,26 @@ function grow(){
   <p style="font-size:12.5px;color:var(--soft);margin-top:12px">These posts are filled in automatically from the gym's data. They are not AI. An AI version that writes new posts and replies to DMs every day can be added later (it has a monthly cost).</p>`;
   M.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { const t = b.closest(".post").querySelector("textarea").value; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Copied ✓")).catch(() => { b.closest(".post").querySelector("textarea").select(); document.execCommand("copy"); toast("Copied ✓"); }); });
 }
+
+/* ---------- phone notifications (free ntfy app) ---------- */
+const NOTE_KINDS = [["payment", "💰 Every payment (amount, member, mode, who collected)"], ["cancel", "❌ Cancelled receipts"], ["cash", "🧾 Daily cash count / cash short"], ["expense", "💸 Expenses and salary paid"],
+  ["request", "🛠️ Broken machines, complaints, feedback"], ["form", "📝 New client forms"], ["staff", "⏰ Staff coming late"], ["daily", "☀️ 9 AM and 🌙 10 PM daily summary"]];
+function notifyCard(){ const n = S.notify = S.notify || {}; if (!n.topic) { n.topic = "rhinos-" + Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8); save(); }
+  return `<div class="card" style="margin-top:14px"><h3>📲 Phone notifications <small>${n.off ? "off" : "on"}</small></h3>
+    <p style="color:var(--soft);font-size:13.5px">Every important thing pops up on the owner's phone instantly, even when this app is closed. Free, no monthly cost.</p>
+    <ol style="font-size:13.5px;margin:10px 0 0 18px;line-height:1.7"><li>Install the free <b>ntfy</b> app: <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone</a></li>
+      <li>Open it, tap <b>+</b>, type this private name and tap Subscribe:<br><code style="font-size:15px;background:var(--bg);padding:4px 8px;border-radius:6px;user-select:all">${esc(n.topic)}</code></li><li>Tap “Send test” below. Your phone should ring.</li></ol>
+    <div class="acts" style="margin-top:10px"><button class="btn acc sm" id="ntTest">Send test</button><button class="btn ghost sm" id="ntOff">${n.off ? "Turn on" : "Turn off"}</button><button class="btn ghost sm" id="ntNew">New private name</button></div>
+    <div style="margin-top:12px">${NOTE_KINDS.map(([k, t]) => `<label class="chk2"><input type="checkbox" data-nk="${k}" ${n.mute && n.mute[k] ? "" : "checked"}> ${t}</label>`).join("")}</div>
+    <p style="font-size:12px;color:var(--faint);margin-top:8px">Keep the private name secret. Anyone who knows it can read these alerts.</p></div>`; }
+function bindNotify(){ const n = S.notify;
+  $("ntTest").onclick = async () => { let ok;
+    if (API) { try { await flush(); ok = (await api("notifyTest")).ok; } catch (e) { ok = false; } }
+    else ok = await sendNtfy("✅ Rhino's Gym notifications are ON", "You will get a pop-up for every payment, cancelled receipt, cash count, expense, form and complaint.", 4);
+    toast(ok ? "Sent. Check the phone 📲" : "Could not send. Check the internet"); };
+  $("ntOff").onclick = () => { n.off = !n.off; log("Notifications " + (n.off ? "off" : "on"), ""); save(); settings(); };
+  $("ntNew").onclick = () => { if (!confirm("Make a new private name? The phone must subscribe again.")) return; n.topic = ""; save(); settings(); };
+  document.querySelectorAll("[data-nk]").forEach(c => c.onchange = () => { n.mute = n.mute || {}; n.mute[c.dataset.nk] = !c.checked; save(); }); }
 
 /* ---------- start ---------- */
 load();

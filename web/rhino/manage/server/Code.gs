@@ -12,7 +12,7 @@
  *  - Every change is stamped with who made it and the server time.
  */
 var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"];
-var KV = ["settings", "gym", "offers"];
+var KV = ["settings", "gym", "offers", "notify"];
 var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1, staffAtt: 1, requests: 1, queue: 1, scores: 1 };
 var ADD_ONLY = { visits: 1, closings: 1, audit: 1, scores: 1 };
 var VOID_FIELDS = ["void", "voidReason", "voidBy", "voidAt"];
@@ -58,6 +58,7 @@ function handle_(r) {
   switch (r.action) {
     case "pull": return pull_(u, +r.since || 0);
     case "push": return push_(u, r.ops || [], r.kv || {});
+    case "notifyTest": if (u.role !== "owner") throw new Error("Owner only"); notify_("✅ Rhino's Gym notifications are ON", "You will get a pop-up for every payment, cancelled receipt, cash count, expense, form and complaint.", { priority: 4, tags: "tada" }); return { ok: true };
     case "verifyOwnerPin": return { ok: String(r.pin) === String(kvGet_("settings").ownerPin) };
     case "import": return import_(u, r.data);
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
@@ -100,7 +101,8 @@ function pull_(u, since) {
   });
   var kv = {};
   KV.forEach(function (k) { var v = kvGet_(k, since); if (v !== null) kv[k] = v; });
-  if (kv.settings && !owner) kv.settings = { discountLimit: kv.settings.discountLimit, currency: kv.settings.currency };
+  if (kv.settings && !owner) kv.settings = { discountLimit: kv.settings.discountLimit, currency: kv.settings.currency, liveSince: kv.settings.liveSince };
+  if (!owner) delete kv.notify;
   return { ok: true, now: now, data: data, kv: kv };
 }
 
@@ -108,7 +110,7 @@ function pull_(u, since) {
 function push_(u, ops, kv) {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    var now = Date.now(), owner = u.role === "owner", fixes = [], rejected = [], byCol = {};
+    var now = Date.now(), owner = u.role === "owner", fixes = [], rejected = [], byCol = {}, events = [];
     ops.forEach(function (op) { if (COLS.indexOf(op.col) >= 0 && op.rec && op.rec.id) (byCol[op.col] = byCol[op.col] || []).push(op.rec); });
     Object.keys(byCol).forEach(function (col) {
       if (!owner && !STAFF_COLS[col]) { byCol[col].forEach(function (r) { rejected.push({ col: col, id: r.id, why: "Only the owner can change this" }); }); return; }
@@ -133,15 +135,72 @@ function push_(u, ops, kv) {
         if (!old && (col === "visits" || col === "expenses" || col === "closings")) rec.by = owner ? (rec.by || "owner") : u.staffId;
         keep.push(rec);
       });
-      if (keep.length) upsertMany_(col, keep, now, existing);
+      if (keep.length) { var olds = keep.map(function (r) { return existing[r.id] ? existing[r.id].rec : null; }); upsertMany_(col, keep, now, existing); keep.forEach(function (r, i) { events.push({ col: col, rec: r, old: olds[i] }); }); }
     });
     if (owner) KV.forEach(function (k) {
       if (kv[k] === undefined) return; var v = kv[k];
       if (k === "settings") { var cur = kvGet_("settings") || {}; ["ownerPin", "managerPin", "deskPin"].forEach(function (p) { if (!/^\d{4}$/.test(String(v[p] || ""))) v[p] = cur[p]; }); }
       kvPut_(k, v, now);
     });
+    try { notifyEvents_(u, events); } catch (e) { Logger.log("notify failed: " + e); }
     return { ok: true, now: now, fixes: fixes, rejected: rejected };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------------- phone notifications (ntfy app, free) ----------------
+   The owner installs the free "ntfy" app and subscribes to the private topic shown in Settings.
+   Every important event pops up on the phone instantly, even when the gym app is closed. */
+function inr_(n) { n = Math.round(+n || 0); var s = String(Math.abs(n)), last = s.slice(-3), rest = s.slice(0, -3); if (rest) last = "," + last; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ","); return (n < 0 ? "-" : "") + "₹" + rest + last; }
+function notify_(title, body, opts) {
+  var n = kvGet_("notify"); if (!n || !n.topic || n.off) return; opts = opts || {};
+  if (opts.kind && n.mute && n.mute[opts.kind]) return;
+  UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
+}
+function notifyEvents_(u, events) {
+  if (!events.length) return;
+  var mem = null, sm = null, plans = null;
+  var M = function (id) { if (!mem) { mem = {}; readAll_("members", 0).forEach(function (m) { mem[m.id] = m; }); } return mem[id] || { name: "Member" }; };
+  var SN = function (id) { if (id === "owner") return "Owner"; if (!sm) { sm = {}; readAll_("staff", 0).forEach(function (s) { sm[s.id] = s; }); } return (sm[id] || {}).name || id || "—"; };
+  var P = function (id) { if (!plans) { plans = {}; readAll_("plans", 0).forEach(function (p) { plans[p.id] = p; }); } return plans[id] || { name: id }; };
+  var lim = (kvGet_("settings") || {}).discountLimit || 500;
+  events.forEach(function (e) { var r = e.rec;
+    if (e.col === "payments" && !e.old && !r.void) notify_("💰 " + inr_(r.amount) + " received", M(r.memberId).name + " · " + P(r.planId).name + "\n" + r.mode + " · collected by " + SN(r.by) + (r.discount ? "\nDiscount " + inr_(r.discount) + (r.discReason ? " (" + r.discReason + ")" : "") : ""), { kind: "payment", priority: r.discount > lim ? 4 : 3, tags: r.discount > lim ? "warning" : "moneybag" });
+    if (e.col === "payments" && e.old && !e.old.void && r.void) notify_("❌ Receipt " + r.no + " cancelled", inr_(r.amount) + " from " + M(r.memberId).name + "\nCancelled by " + SN(r.voidBy) + ": " + (r.voidReason || ""), { kind: "cancel", priority: 5, tags: "rotating_light" });
+    if (e.col === "closings" && !e.old) notify_(r.diff < 0 ? "🚨 Cash SHORT " + inr_(-r.diff) : "🧾 Cash counted", "Should be " + inr_(r.expected) + ", counted " + inr_(r.counted) + " by " + SN(r.by) + (r.note ? "\n“" + r.note + "”" : ""), { kind: "cash", priority: r.diff < 0 ? 5 : 2, tags: r.diff < 0 ? "rotating_light" : "white_check_mark" });
+    if (e.col === "expenses" && !e.old) notify_("💸 Expense " + inr_(r.amount), r.cat + " · " + (r.note || "") + "\n" + r.mode + " · by " + SN(r.by), { kind: "expense", priority: 3, tags: "money_with_wings" });
+    if (e.col === "requests" && !e.old) notify_("🛠️ " + (r.type === "repair" ? "Machine broken" : r.type), (r.machine ? r.machine + ": " : "") + r.text + "\nFrom " + r.name, { kind: "request", priority: 4, tags: "wrench" });
+    if (e.col === "requests" && e.old && e.old.status !== "done" && r.status === "done") notify_("✅ Fixed: " + (r.machine || r.type), r.text + (r.cost ? "\nCost " + inr_(r.cost) : ""), { kind: "request", priority: 2, tags: "white_check_mark" });
+    if (e.col === "applications" && e.old && e.old.status === "pending" && r.status !== "pending") notify_((r.status === "approved" ? "✅ Form approved: " : "✖ Form rejected: ") + r.name, (r.note || "") + " · by " + SN(r.by), { kind: "form", priority: 2 });
+    if (e.col === "staffAtt" && !e.old) { var st = sm || (function () { SN("x"); return sm; })(), s = st[r.staffId] || {}; var late = s.shiftIn ? (function (a, b) { a = a.split(":"); b = b.split(":"); return (+a[0] * 60 + +a[1]) - (+b[0] * 60 + +b[1]); })(r["in"], s.shiftIn) : 0;
+      if (late > 10) notify_("⏰ " + (s.name || "Staff") + " late " + late + " min", "Came in at " + r["in"] + " (shift " + s.shiftIn + ")", { kind: "staff", priority: 3, tags: "alarm_clock" }); }
+  });
+}
+/* daily summaries: run setupDailyNotifications() once from the editor */
+function setupDailyNotifications() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (["morningSummary", "nightSummary"].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("morningSummary").timeBased().atHour(9).everyDays(1).inTimezone("Asia/Kolkata").create();
+  ScriptApp.newTrigger("nightSummary").timeBased().atHour(22).everyDays(1).inTimezone("Asia/Kolkata").create();
+  Logger.log("Daily 9 AM and 10 PM summaries are on.");
+}
+function day_(offset) { return Utilities.formatDate(new Date(Date.now() + offset * 864e5), "Asia/Kolkata", "yyyy-MM-dd"); }
+function morningSummary() {
+  var y = day_(-1), t = day_(0), in7 = day_(7), md = t.slice(5), pays = readAll_("payments", 0).filter(function (p) { return p.date === y && !p.void; });
+  var mem = readAll_("members", 0), due = mem.filter(function (m) { return m.end && m.end >= t && m.end <= in7; }), endToday = due.filter(function (m) { return m.end === t; });
+  var bd = mem.filter(function (m) { return m.dob && m.dob.slice(5) === md; }), open = readAll_("requests", 0).filter(function (r) { return r.status !== "done" && r.type !== "feedback"; });
+  var forms = readAll_("applications", 0).filter(function (a) { return a.status === "pending"; });
+  var by = {}; pays.forEach(function (p) { by[p.mode] = (by[p.mode] || 0) + p.amount; });
+  notify_("☀️ Good morning: Rhino's Gym", "Yesterday: " + inr_(pays.reduce(function (a, p) { return a + p.amount; }, 0)) + " (" + pays.length + " receipts)" + (Object.keys(by).length ? "\n" + Object.keys(by).map(function (k) { return k + " " + inr_(by[k]); }).join(" · ") : "") +
+    "\n🔁 Renewals: " + endToday.length + " end today, " + due.length + " this week" + (bd.length ? "\n🎂 Birthdays: " + bd.map(function (m) { return m.name; }).join(", ") : "") +
+    (open.length ? "\n🛠️ Open repairs/complaints: " + open.length : "") + (forms.length ? "\n📝 Forms to approve: " + forms.length : ""), { kind: "daily", priority: 3, tags: "sunny" });
+}
+function nightSummary() {
+  var t = day_(0), pays = readAll_("payments", 0).filter(function (p) { return p.date === t && !p.void; }), cash = pays.filter(function (p) { return p.mode === "Cash"; }).reduce(function (a, p) { return a + p.amount; }, 0);
+  var exp = readAll_("expenses", 0).filter(function (e) { return e.date === t; }), closed = readAll_("closings", 0).filter(function (c) { return c.date === t; })[0];
+  var voids = readAll_("payments", 0).filter(function (p) { return p.void && p.voidAt === t; });
+  notify_("🌙 Today at Rhino's Gym", "Collected " + inr_(pays.reduce(function (a, p) { return a + p.amount; }, 0)) + " (" + pays.length + " receipts), cash " + inr_(cash) +
+    "\nExpenses " + inr_(exp.reduce(function (a, e) { return a + e.amount; }, 0)) + (voids.length ? "\n❌ Cancelled receipts: " + voids.length : "") +
+    "\n" + (closed ? (closed.diff < 0 ? "🚨 Cash short " + inr_(-closed.diff) : "✅ Cash counted and matches") : "⚠️ Cash NOT counted today"), { kind: "daily", priority: closed && closed.diff >= 0 && !voids.length ? 2 : 4, tags: "crescent_moon" });
 }
 
 /* the owner loads a full backup / first data (replaces everything except settings PINs) */
@@ -183,7 +242,7 @@ function apply_(f) {
   keep.forEach(function (k) { rec[k] = String(f[k] || "").slice(0, k === "shot" ? 46000 : 200); });
   rec.id = "f" + Utilities.getUuid().slice(0, 12); rec.ts = Date.now(); rec.status = "pending";
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { upsertMany_("applications", [rec], rec.ts); appendAudit_({ name: rec.name, role: "client" }, "Form submitted", (rec.kind === "renew" ? "Renewal" : "New member") + " · " + plan.name + " · " + rec.payMode, rec.ts); }
+  try { upsertMany_("applications", [rec], rec.ts); try { notify_("📝 New form: " + rec.name, (rec.kind === "renew" ? "Renewal" : "New member") + " · " + plan.name + " · " + rec.payMode + (rec.utr ? "\nUPI ref " + rec.utr : ""), { kind: "form", priority: 4, tags: "memo" }); } catch (x) {} appendAudit_({ name: rec.name, role: "client" }, "Form submitted", (rec.kind === "renew" ? "Renewal" : "New member") + " · " + plan.name + " · " + rec.payMode, rec.ts); }
   finally { lock.releaseLock(); }
   return { ok: true };
 }
@@ -228,7 +287,7 @@ function request_(r) {
   var now = Date.now(), rec = { id: "r" + Utilities.getUuid().slice(0, 12), ts: now, type: r.type, name: String(r.name).slice(0, 60), phone: String(r.phone), machine: String(r.machine || "").slice(0, 60),
     text: String(r.text || "").slice(0, 600), rating: r.type === "feedback" ? Math.max(1, Math.min(5, +r.rating || 0)) : undefined, status: r.type === "feedback" ? "done" : "open", member: !!memberByPhone_(r.phone) };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { upsertMany_("requests", [rec], now); appendAudit_({ name: rec.name, role: "member" }, "Request sent", rec.type + ": " + rec.text, now); } finally { lock.releaseLock(); }
+  try { upsertMany_("requests", [rec], now); try { notify_({ repair: "🛠️ Machine broken", complaint: "😟 Complaint", suggestion: "💡 Suggestion", feedback: "⭐ Feedback " + (rec.rating || "") + "/5" }[rec.type], (rec.machine ? rec.machine + ": " : "") + rec.text + "\nFrom " + rec.name + " · " + rec.phone, { kind: "request", priority: rec.type === "feedback" ? 2 : 4, tags: "bell" }); } catch (x) {} appendAudit_({ name: rec.name, role: "member" }, "Request sent", rec.type + ": " + rec.text, now); } finally { lock.releaseLock(); }
   return { ok: true };
 }
 

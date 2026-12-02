@@ -15,7 +15,7 @@ const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.g
 const call = (action, body) => fetch(API, { method: "POST", body: JSON.stringify({ action, ...body }) }).then(r => r.json());
 let S; const today = new Date(); today.setHours(0, 0, 0, 0);
 let plans, PT, trainers, shot = "", ex = null;
-function init(){ plans = S.plans.filter(p => !p.pt); PT = S.plans.find(p => p.pt); trainers = S.staff.filter(s => s.active !== false && s.role === "Trainer"); render(); }
+function init(){ plans = S.plans.filter(p => !p.pt && p.active !== false); PT = S.plans.find(p => p.pt && p.active !== false); trainers = S.staff.filter(s => s.active !== false && s.role === "Trainer"); render(); }
 
 function render(){
   $("j").innerHTML = `<div class="jh"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><span>Membership form${S.demo ? ' · <span class="demo-tag">DEMO</span>' : ""}</span></div></div>
@@ -41,7 +41,7 @@ function render(){
     <button class="btn acc" id="send" style="width:100%;height:50px;margin-top:14px;font-size:16px">Submit form</button></div>`;
   let mode = "UPI";
   const cur = () => { const p = S.plans.find(x => x.id === document.querySelector("[name=pl]:checked").value), pt = $("pt") ? $("pt").value : "";
-    const from = ex && ex.end && D(ex.end) >= today ? new Date(D(ex.end).getTime() + 864e5) : today, to = new Date(addM(from, p.months).getTime() - 864e5);
+    const from = ex && ex.end && D(ex.end) >= today ? new Date(D(ex.end).getTime() + 864e5) : today, to = p.days ? new Date(from.getTime() + (p.days - 1) * 864e5) : new Date(addM(from, p.months).getTime() - 864e5);
     return { p, pt, total: p.price + (pt ? PT.price : 0), from, to }; };
   const upd = () => { const c = cur();
     $("sum").innerHTML = `<div><span>${esc(c.p.name)}</span><b>${inr(c.p.price)}</b></div>${c.pt ? `<div><span>Personal trainer</span><b>${inr(PT.price)}</b></div>` : ""}<div><span>Valid</span><b>${fmt(c.from)} → ${fmt(c.to)}</b></div><div class="big"><span>To pay</span><b>${inr(c.total)}</b></div>`;
