@@ -203,11 +203,13 @@ function shell(){
       <div class="tb-l"><a class="gp brandp" href="../" title="Rhino's Gym website"><img src="../img/logo.png" alt=""><b>Rhino's Gym</b>${S.demo ? '<span class="demo-tag">DEMO</span>' : ""}</a>
         <button class="sw ${night ? "on" : ""}" id="thB" aria-label="Day or night"><i>${night ? "🌙" : "☀️"}</i></button></div>
       <button class="gp ticker" id="tkB">${latest ? `<span class="tk-ic">${latest.ic}</span><span class="tk-t">${esc(latest.t)}</span><span class="tk-time">${new Date(latest.ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>` : '<span class="tk-t">All quiet today</span>'}</button>
+      <button class="gp tsearch" id="srchB">${ic("search")}<span>Search members, receipts…</span><kbd>/</kbd></button>
       <div class="tb-r"><select id="lang" class="gp" aria-label="Language">${[["en", "English"], ["hi", "Hinglish"], ["pa", "ਪੰਜਾਬੀ"], ["pe", "Punglish"]].map(([k, t]) => `<option value="${k}" ${lang() === k ? "selected" : ""}>${t}</option>`).join("")}</select>
         <button class="gp gc" id="helpB" aria-label="Help">${ic("phone")}</button>
         <button class="gp gc bell" id="bellB" aria-label="Notifications">${ic("bell")}${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}</button>
         <button class="gp me" id="meB">${avatar(U.name)}<span>${esc(U.name.split(" ")[0])}</span></button></div>
     </header>
+    ${sideNav(tabs, nA)}
     <main class="main"><div id="main"></div></main><div id="syncpill" class="syncpill" hidden></div>
     <nav class="dock">${tabs.filter(t => dockV.includes(t[0])).map(t => `<button data-v="${t[0]}" class="${view === t[0] ? "on" : ""}">${ic(t[2])}<span>${t[1].split(" ")[0]}</span>${badge(t[0], nA)}</button>`).join("")}<button id="moreB" class="${dockV.includes(view) ? "" : "on"}">${ic("grid")}<span>More</span>${tabs.some(t => !dockV.includes(t[0]) && badge(t[0], nA)) ? '<span class="badge dot"></span>' : ""}</button></nav>`;
   app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
@@ -222,16 +224,38 @@ function shell(){
       log("Signed out", U.name); save(); U = null; sessionStorage.removeItem("rgm_user"); login(); }; };
   $("thB").onclick = () => { setTheme(night ? "day" : "night"); shell(); };
   $("lang").onchange = e => { try { localStorage.setItem("rgm_lang", e.target.value); } catch (x) {} shell(); };
+  $("srchB").onclick = openSearch;
   $("helpB").onclick = helpSheet; $("bellB").onclick = bellSheet; $("tkB").onclick = bellSheet;
   syncPill();
   if (!tabs.some(t => t[0] === view)) view = tabs[0][0];
   ({ dash, members, payments, check, follow, forms, requests, attend, staff, expenses, analytics, reports, compete, music, grow, audit, settings })[view]();
   if (window.I18N) I18N.apply(document.body, lang());
+  if (animNext) { animNext = false; enter($("main")); }
 }
+/* ---------- desktop sidebar (like a pro admin panel) ---------- */
+const SIDE = [["Dashboard", ["dash", "analytics", "reports"]], ["People", ["members", "check", "follow", "forms", "attend", "staff"]], ["Business", ["payments", "expenses", "requests", "compete", "music", "grow"]], ["System", ["audit", "settings"]]];
+function sideNav(tabs, nA){ const T = Object.fromEntries(tabs.map(t => [t[0], t]));
+  return `<aside class="rside"><div class="rs-brand"><img src="../img/logo.png" alt=""><span><b>Rhino's Gym</b><small>${U.role === "owner" ? "Owner panel" : U.role === "manager" ? "Manager panel" : "Front desk"}</small></span></div>
+    ${SIDE.map(([h, ids]) => { const its = ids.filter(i => T[i]); return its.length ? `<div class="rs-h">${h}</div>${its.map(i => `<button data-v="${i}" class="${view === i ? "on" : ""}">${ic(T[i][2])}<span>${T[i][1]}</span>${badge(i, nA)}</button>`).join("")}` : ""; }).join("")}
+    <div class="rs-foot"><button data-v="${isOwner() ? "settings" : "check"}">${avatar(U.name)}<span><b>${esc(U.name)}</b><small>${S.demo ? "Demo data" : API ? "Live · saved online" : "This device"}</small></span></button></div></aside>`; }
+function openSearch(){ go("members"); setTimeout(() => { const q = $("mq"); if (q) q.focus(); }, 60); }
+document.addEventListener("keydown", e => { if (e.key === "/" && U && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "") && !document.querySelector(".sheet")) { e.preventDefault(); openSearch(); } });
+/* ---------- motion: blur-in pages, count-up numbers ---------- */
+let animNext = true;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function enter(M){ if (!M || still) return;
+  M.querySelectorAll(".top,.ehead,.kpi,.card,.etile,.pstat,.phero>*").forEach((el, i) => el.style.setProperty("--d", Math.min(i, 16) * 55 + "ms"));
+  M.classList.remove("enter"); void M.offsetWidth; M.classList.add("enter"); clearTimeout(enter.t); enter.t = setTimeout(() => M.classList.remove("enter"), 2200);
+  countUp(M); }
+function countUp(root){ const els = [...root.querySelectorAll(".kpi b,.etile b,.pstat b,[data-cu]")].slice(0, 40), t0 = performance.now(), dur = 1300, jobs = [];
+  els.forEach(el => { if (el.children.length) return; const m = el.textContent.match(/^(\D*?)([\d,]+(?:\.\d+)?)(.*)$/); if (!m) return; const dec = (m[2].split(".")[1] || "").length, v = parseFloat(m[2].replace(/,/g, "")); if (!v) return;
+    const fmt = x => m[1] + x.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; jobs.push([el, v, fmt]); el.textContent = fmt(0); });
+  if (!jobs.length) return;
+  (function f(now){ const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(2, -10 * k); jobs.forEach(([el, v, fmt]) => el.textContent = fmt(k >= 1 ? v : Math.round(v * e * (v % 1 ? 10 : 1)) / (v % 1 ? 10 : 1))); if (k < 1) requestAnimationFrame(f); })(t0); }
 const theme = () => { try { return localStorage.getItem("rgm_theme") || (new Date().getHours() >= 19 || new Date().getHours() < 6 ? "night" : "day"); } catch (e) { return "day"; } };
 function setTheme(t){ try { localStorage.setItem("rgm_theme", t); } catch (e) {} document.documentElement.dataset.theme = t; if (window.RGM_BG) RGM_BG.redraw(); }
 document.documentElement.dataset.theme = theme();
-function go(v){ view = v; shell(); if (window.RGM_LENIS) RGM_LENIS.scrollTo(0, { immediate: true }); else scrollTo(0, 0); }
+function go(v){ view = v; animNext = true; shell(); if (window.RGM_LENIS) RGM_LENIS.scrollTo(0, { immediate: true }); else scrollTo(0, 0); }
 const lang = () => { try { return localStorage.getItem("rgm_lang") || "en"; } catch (e) { return "en"; } };
 const top = (t, sub, acts = "") => `<div class="top"><div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="acts">${acts}</div></div>`;
 
@@ -251,17 +275,26 @@ function dash(){
   const byCol = {}; lp.filter(p => p.date.slice(0, 7) === ms).forEach(p => byCol[p.by] = (byCol[p.by] || 0) + p.amount);
   const byMode = { Cash: 0, UPI: 0, Card: 0 }; lp.filter(p => p.date.slice(0, 7) === ms).forEach(p => byMode[p.mode] = (byMode[p.mode] || 0) + p.amount);
   const net = monthIn - expM - salPaidM;
-  M.innerHTML = top(`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}`, new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + (S.demo ? ' <span class="demo-tag">DEMO DATA</span>' : ""),
-    `<button class="btn ghost" id="easyV">😊 Easy view</button><button class="btn ghost" data-go="reports">${ic("rep")}Reports</button><button class="btn acc" id="qCollect">${ic("plus")}Collect fee</button>`) +
-  `<div class="kpis">
-    <div class="kpi dark"><span>Collected today</span><b class="num">${inr(todayIn)}</b><small>${lp.filter(p => p.date === TODAY).length} receipts</small></div>
-    <div class="kpi"><span>This month</span><b class="num">${inr(monthIn)}</b><small>Last month ${inr(lastIn)}</small></div>
-    <div class="kpi ${net < 0 ? "bad" : "ok"}"><span>Profit this month so far</span><b class="num">${inr(net)}</b><small>after ${inr(expM)} expenses, ${inr(salPaidM)} salary</small></div>
-    <div class="kpi ${A.length ? "bad" : "ok"}"><span>Alerts</span><b>${A.length}</b><small>last 30 days</small></div>
-    <div class="kpi"><span>Active members</span><b>${act.length}</b><small>${S.members.length} on record</small></div>
-    <div class="kpi"><span>Renewals in 7 days</span><b>${expiring.length}</b><small>${inr(sum(expiring, m => plan(m.plan).price))} expected</small></div>
-    <div class="kpi ${expired.length ? "bad" : ""}"><span>Fees overdue</span><b>${expired.length}</b><small>members expired, not renewed</small></div>
-    <div class="kpi"><span>Salary due next</span><b class="num">${inr(sum(due, x => x.net))}</b><small>${due.length} staff · ${due[0] ? "from " + fmtS(due[0].payOn) : "—"}</small></div>
+  const hr = new Date().getHours(), lmS = monthStats(iso(addM(today(), -1)).slice(0, 7)), dDay = today().getDate();
+  const lmSame = sum(lp.filter(p => p.date.slice(0, 7) === lmS.ym && D(p.date).getDate() <= dDay), p => p.amount), pct = lmSame ? Math.round((monthIn - lmSame) / lmSame * 100) : null;
+  const visitsT = S.visits.filter(v => v.date === TODAY).length, rcT = lp.filter(p => p.date === TODAY).length;
+  const trend = (v, good = true) => v == null ? "" : `<em class="tr ${(v >= 0) === good ? "up" : "dn"}">${v >= 0 ? "▲" : "▼"} ${Math.abs(v)}%</em>`;
+  const PS = (icn, label, val, sub, goTo, tone = "", tr = "") => `<button class="pstat ${tone}" data-go="${goTo}"><span class="pi">${ic(icn)}</span><span class="pl">${label}</span><b class="num">${val}</b><small>${tr}${sub}</small></button>`;
+  M.innerHTML = `<div class="top phead"><div><h1>Good ${hr < 12 ? "morning" : hr < 17 ? "afternoon" : "evening"}, ${esc(U.name.split(" ")[0])}</h1><p>${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · ${A.length ? `${A.length} things need your attention` : "everything looks fine"}${S.demo ? ' <span class="demo-tag">DEMO DATA</span>' : ""}</p></div>
+    <div class="acts"><button class="btn ghost" id="easyV">😊 Easy view</button><button class="btn ghost" data-go="audit">${ic("audit")}Activity log</button><button class="btn dark" id="qCollect">${ic("plus")}Collect fee</button></div></div>
+  <div class="phero">
+    <div class="card pcol"><div class="ph"><div><h3>Fee collection</h3><p class="psub" id="pcSub"></p></div><div class="seg2" id="pcSeg">${[["30d", "30 days"], ["6m", "6 months"], ["12m", "12 months"]].map(([k, t]) => `<button data-r="${k}" class="${dashRange === k ? "on" : ""}">${t}</button>`).join("")}</div></div><div class="pchart" id="pcChart"></div></div>
+    <div class="card pdon"><h3>Money by mode <small>this month</small></h3>${donut([["Cash", byMode.Cash, "#1f6f86"], ["UPI", byMode.UPI, "#5fc3d9"], ["Card", byMode.Card || 0, "#f2a93b"]], monthIn)}</div>
+  </div>
+  <div class="pstats">
+    ${PS("members", "Active members", act.length, `${S.members.length} on record`, "members")}
+    ${PS("pay", "Collected today", inr(todayIn), `${rcT} receipt${rcT === 1 ? "" : "s"}`, "payments", "hi")}
+    ${PS("trend", "This month", inr(monthIn), "vs same days last month", "analytics", "", trend(pct))}
+    ${PS("spark", "Profit so far", inr(net), `after ${inr(expM + salPaidM)} costs`, "reports", net < 0 ? "bad" : "good")}
+    ${PS("heart", "Renewals in 7 days", expiring.length, `${inr(sum(expiring, m => plan(m.plan).price))} expected`, "follow")}
+    ${PS("clock", "Fees overdue", expired.length, "expired, not renewed", "follow", expired.length ? "bad" : "")}
+    ${PS("staff", "Salary due next", inr(sum(due, x => x.net)), `${due.length} staff${due[0] ? " · " + fmtS(due[0].payOn) : ""}`, "staff")}
+    ${PS("check", "Visits today", visitsT, `${A.length} alert${A.length === 1 ? "" : "s"} to check`, "check", A.length ? "warn" : "")}
   </div>
   <div class="grid g2">
     <div class="card"><h3>Alerts: check these <small>money that may have gone missing</small></h3>${A.slice(0, 7).map(a => `<div class="al ${a.lvl}"><i>${a.lvl === "bad" ? "!" : "?"}</i><div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div><small>${fmtS(a.d)}</small></div>`).join("") || '<p class="empty">All clear ✓</p>'}${A.length > 7 ? `<button class="btn ghost sm" data-go="reports" style="margin-top:8px">See all ${A.length}</button>` : ""}</div>
@@ -278,8 +311,21 @@ function dash(){
     <div class="card"><h3>Renewals due <small>next 7 days</small></h3>${memberRows(expiring.sort((a, b) => a.end.localeCompare(b.end)).slice(0, 8), true)}</div>
     <div class="card"><h3>Salary schedule <small>upcoming payouts</small></h3>${due.map(x => `<div class="mrow"><span>${esc(x.s.name)} · ${esc(x.s.role)}</span><b class="num">${inr(x.net)} on ${fmtS(x.payOn)}</b></div>`).join("") || '<p class="empty">Nothing due</p>'}</div>
   </div>`;
-  bindCommon(M); $("qCollect").onclick = () => collect(); $("easyV").onclick = () => { try { localStorage.setItem("rgm_easy", "1"); } catch (e) {} shell(); };
+  bindCommon(M); $("qCollect").onclick = () => collect(); $("easyV").onclick = () => { try { localStorage.setItem("rgm_easy2", "1"); } catch (e) {} go("dash"); };
+  const draw = () => { const rows = dashRange === "30d" ? days.map(([d, v]) => [D(d).getDate() + "", v, d === TODAY, fmtS(d)]) : [...Array(dashRange === "6m" ? 6 : 12)].map((_, k, a) => { const st = monthStats(ymBack(a.length - 1 - k)); return [mName(st.ym), st.inc, k === a.length - 1, mName(st.ym) + " " + st.ym.slice(0, 4)]; });
+    const tot = sum(rows, r => r[1]); $("pcSub").textContent = `${inr(tot)} collected in the last ${dashRange === "30d" ? "30 days" : dashRange === "6m" ? "6 months" : "12 months"}`;
+    $("pcChart").innerHTML = pChart(rows); };
+  draw(); M.querySelectorAll("#pcSeg button").forEach(b => b.onclick = () => { dashRange = b.dataset.r; M.querySelectorAll("#pcSeg button").forEach(x => x.classList.toggle("on", x === b)); draw(); const c = $("pcChart"); c.classList.remove("grow"); void c.offsetWidth; c.classList.add("grow"); });
 }
+let dashRange = "6m";
+function pChart(rows){ const mx = Math.max(1, ...rows.map(r => r[1])), step = Math.pow(10, Math.floor(Math.log10(mx))), top = Math.ceil(mx / step) * step, many = rows.length > 14;
+  const lab = v => v >= 1e5 ? "₹" + (v / 1e5).toFixed(v % 1e5 ? 1 : 0) + "L" : v >= 1000 ? "₹" + Math.round(v / 1000) + "k" : "₹" + v;
+  return `<div class="pc-y">${[1, .5, 0].map(f => `<span style="bottom:${f * 100}%"><i>${lab(Math.round(top * f))}</i></span>`).join("")}</div>
+  <div class="pc-b ${many ? "many" : ""}">${rows.map(([l, v, hi, full], i) => `<div class="pcb ${hi ? "hi" : ""}" title="${full}: ${inr(v)}" style="--i:${i}"><div class="pcw"><i style="height:${Math.max(v ? 2 : 0, v / top * 100)}%">${hi && v ? `<em>${inr(v)}</em>` : ""}</i></div><span>${!many || i % 5 === 4 || hi ? l : ""}</span></div>`).join("")}</div>`; }
+function donut(parts, total){ const R = 54, C = 2 * Math.PI * R; let off = 0;
+  const segs = parts.filter(p => p[1] > 0).map(([k, v, col]) => { const len = total ? v / total * C : 0, gap = parts.filter(p => p[1] > 0).length > 1 ? 3 : 0, el = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}" style="--len:${C}"/>`; off += len; return el; }).join("");
+  return `<div class="dn"><svg viewBox="0 0 140 140"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--field)" stroke-width="16"/><g transform="rotate(-90 70 70)">${segs}</g></svg><div class="dn-c"><b class="num" data-cu>${inr(total)}</b><small>this month</small></div></div>
+    <div class="dn-l">${parts.map(([k, v, col]) => `<div><i style="background:${col}"></i><span>${k}</span><b class="num">${inr(v)}</b><small>${total ? Math.round(v / total * 100) : 0}%</small></div>`).join("")}</div>`; }
 function reminders(){ const out = [], f = pendingForms(), b = birthdays(0), nc = notComing();
   if (f.length) out.push({ lvl: "warn", i: "✎", t: `${f.length} new client form${f.length > 1 ? "s" : ""} to check`, s: f.map(a => a.name).join(", ") + ". Check the payment, then approve", go: "forms" });
   if (b.length) out.push({ lvl: "ok", i: "🎂", t: `Birthday today: ${b.map(x => x.who.name).join(", ")}`, s: "Send a wish on WhatsApp from Follow-ups", go: "follow" });
@@ -297,7 +343,7 @@ function deskDash(M){
   bindCommon(M); $("qc").onclick = () => collect();
 }
 function bindCommon(root){
-  root.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { view = b.dataset.go; shell(); });
+  root.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   root.querySelectorAll("[data-m]").forEach(r => r.onclick = () => memberSheet(r.dataset.m));
   root.querySelectorAll("[data-p]").forEach(r => r.onclick = () => receiptSheet(r.dataset.p));
 }
@@ -787,7 +833,7 @@ function notifyNew(){ if (!("Notification" in window) || Notification.permission
   feed().filter(x => x.ts > notifiedAt && x.ts <= Date.now() + 6e4).slice(0, 3).forEach(x => { try { new Notification(x.t, { body: x.s, icon: "../img/logo.png", tag: x.t }); } catch (e) {} }); notifiedAt = Date.now(); }
 
 /* ---------- EASY HOME (big picture tiles) ---------- */
-const easyOn = () => { try { return localStorage.getItem("rgm_easy") !== "0"; } catch (e) { return true; } };
+const easyOn = () => { try { return localStorage.getItem("rgm_easy2") === "1"; } catch (e) { return false; } };
 function easyHome(M){
   const ms = TODAY.slice(0, 7), lp = live(), st = monthStats(ms), lm = monthStats(iso(addM(today(), -1)).slice(0, 7));
   const day = today().getDate(), lmSame = sum(lp.filter(p => p.date.slice(0, 7) === lm.ym && D(p.date).getDate() <= day), p => p.amount), pct = lmSame ? Math.round((st.inc - lmSame) / lmSame * 100) : 0;
@@ -810,8 +856,8 @@ function easyHome(M){
       ${T("🏆", "Competitions", (S.comps || []).filter(c => c.status === "active").length, "running now", "compete", "#ca8a04")}
     </div>
     <div class="card" style="margin-top:16px"><h3>Last 6 months <small>money in vs money out</small></h3>${barChart(last6())}</div>`;
-  bindCommon(M); $("qCollect").onclick = () => collect(); $("fullV").onclick = () => { try { localStorage.setItem("rgm_easy", "0"); } catch (e) {} shell(); };
-  M.querySelectorAll('[data-go="dash-full"]').forEach(b => b.onclick = () => { try { localStorage.setItem("rgm_easy", "0"); } catch (e) {} shell(); });
+  bindCommon(M); $("qCollect").onclick = () => collect(); $("fullV").onclick = () => { try { localStorage.setItem("rgm_easy2", "0"); } catch (e) {} go("dash"); };
+  M.querySelectorAll('[data-go="dash-full"]').forEach(b => b.onclick = () => { try { localStorage.setItem("rgm_easy2", "0"); } catch (e) {} go("dash"); });
 }
 
 /* ---------- ANALYTICS ---------- */
