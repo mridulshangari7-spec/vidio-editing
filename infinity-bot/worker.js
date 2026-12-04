@@ -12,7 +12,7 @@
 
 const KNOWLEDGE = `
 COMPANY: Infinity Technologies, Amritsar, Punjab ("Grow with Infinity").
-What we do: everything a local business needs to grow – planned, built and set up by one team.
+What we do: we solve ANY technical problem or requirement for a business – the services below are only examples. If it is tech (software, apps, automation, hardware setup, integrations, anything custom), we can do it. Never say "we don't do that" for a tech request – say we can, ask for details, and hand over to the team.
 Address: 1313, B-Block, New Amritsar, GT Road, Amritsar, Punjab 143001.
 Phone / WhatsApp: +91 79864 04564, +91 98771 68353. Email: searchinfinity@gmail.com.
 Website (all demos): https://growwithinfinity.github.io/
