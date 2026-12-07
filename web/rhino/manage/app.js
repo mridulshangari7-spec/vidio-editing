@@ -48,9 +48,9 @@ let S = null;
 const nextNo = () => "RG-" + String(S.payments.reduce((m, p) => Math.max(m, +(/^RG-(\d+)$/.exec(p.no) || [0, 0])[1]), 0) + 1).padStart(4, "0");
 /* Online mode: the gym's Google Sheet database (Apps Script). Without it, this is the demo that keeps data in this browser. */
 const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.getItem("rgm_api") || ""; } catch (e) {} return a; })();
-const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"], SYNC_KV = ["settings", "gym", "offers", "notify"];
+const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores", "enquiries"], SYNC_KV = ["settings", "gym", "offers", "notify"];
 let snap = { c: {}, kv: {} }, lastPull = 0, busy = false, syncErr = "", pullT = null;
-const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone: "" }, settings: { discountLimit: 500, currency: "₹" }, plans: [], staff: [], members: [], payments: [], visits: [], expenses: [], salaryPays: [], advances: [], closings: [], audit: [], applications: [], offers: [], staffAtt: [], requests: [], songs: [], queue: [], comps: [], scores: [] });
+const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone: "" }, settings: { discountLimit: 500, currency: "₹" }, plans: [], staff: [], members: [], payments: [], visits: [], expenses: [], salaryPays: [], advances: [], closings: [], audit: [], applications: [], offers: [], staffAtt: [], requests: [], songs: [], queue: [], comps: [], scores: [], enquiries: [] });
 async function api(action, body = {}){
   const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, token: sessionStorage.getItem("rgm_tok"), ...body }) });
   const j = await r.json(); if (j.error === "SESSION_EXPIRED") { endSession(); toast("Please sign in again"); throw new Error(j.error); } return j; }
@@ -190,10 +190,10 @@ function login(){
 
 /* ---------- shell ---------- */
 let view = "dash";
-const TABS = [["dash", "Home", "dash"], ["members", "Members", "members"], ["payments", "Fees & receipts", "pay"], ["check", "Check-in", "check"], ["follow", "Follow-ups", "heart"], ["forms", "Client forms", "form"],
+const TABS = [["dash", "Home", "dash"], ["members", "Members", "members"], ["enq", "Enquiries", "phone"], ["payments", "Fees & receipts", "pay"], ["check", "Check-in", "check"], ["follow", "Follow-ups", "heart"], ["forms", "Client forms", "form"],
   ["requests", "Requests", "wrench"], ["attend", "Staff attendance", "clock"], ["staff", "Staff & salary", "staff", 1], ["expenses", "Expenses", "exp"], ["analytics", "Analytics", "trend", 1], ["reports", "Reports", "rep", 1],
   ["compete", "Competitions", "trophy"], ["music", "Music", "music"], ["grow", "Grow (social media)", "spark", 2], ["audit", "Audit log", "audit", 1], ["settings", "Settings", "set", 1]];
-function badge(v, nA){ const n = v === "dash" ? nA : v === "forms" ? pendingForms().length : v === "follow" ? birthdays(0).length : v === "requests" ? (S.requests || []).filter(r => r.status === "open" && r.type !== "feedback").length : 0; return n ? `<span class="badge">${n}</span>` : ""; }
+function badge(v, nA){ const n = v === "dash" ? nA : v === "enq" ? enqDue().length : v === "forms" ? pendingForms().length : v === "follow" ? birthdays(0).length : v === "requests" ? (S.requests || []).filter(r => r.status === "open" && r.type !== "feedback").length : 0; return n ? `<span class="badge">${n}</span>` : ""; }
 const pendingForms = () => (S.applications || []).filter(a => a.status === "pending");
 const tabsFor = () => TABS.filter(t => !t[3] || isOwner() || (t[3] === 2 && U.role === "manager"));
 function shell(){
@@ -228,12 +228,12 @@ function shell(){
   $("helpB").onclick = helpSheet; $("bellB").onclick = bellSheet; $("tkB").onclick = bellSheet;
   syncPill();
   if (!tabs.some(t => t[0] === view)) view = tabs[0][0];
-  ({ dash, members, payments, check, follow, forms, requests, attend, staff, expenses, analytics, reports, compete, music, grow, audit, settings })[view]();
+  ({ dash, members, enq, payments, check, follow, forms, requests, attend, staff, expenses, analytics, reports, compete, music, grow, audit, settings })[view]();
   if (window.I18N) I18N.apply(document.body, lang());
   if (animNext) { animNext = false; enter($("main")); }
 }
 /* ---------- desktop sidebar (like a pro admin panel) ---------- */
-const SIDE = [["Dashboard", ["dash", "analytics", "reports"]], ["People", ["members", "check", "follow", "forms", "attend", "staff"]], ["Business", ["payments", "expenses", "requests", "compete", "music", "grow"]], ["System", ["audit", "settings"]]];
+const SIDE = [["Dashboard", ["dash", "analytics", "reports"]], ["People", ["members", "enq", "check", "follow", "forms", "attend", "staff"]], ["Business", ["payments", "expenses", "requests", "compete", "music", "grow"]], ["System", ["audit", "settings"]]];
 function sideNav(tabs, nA){ const T = Object.fromEntries(tabs.map(t => [t[0], t]));
   return `<aside class="rside"><div class="rs-brand"><img src="../img/logo.png" alt=""><span><b>Rhino's Gym</b><small>${U.role === "owner" ? "Owner panel" : U.role === "manager" ? "Manager panel" : "Front desk"}</small></span></div>
     ${SIDE.map(([h, ids]) => { const its = ids.filter(i => T[i]); return its.length ? `<div class="rs-h">${h}</div>${its.map(i => `<button data-v="${i}" class="${view === i ? "on" : ""}">${ic(T[i][2])}<span>${T[i][1]}</span>${badge(i, nA)}</button>`).join("")}` : ""; }).join("")}
@@ -330,6 +330,7 @@ function reminders(){ const out = [], f = pendingForms(), b = birthdays(0), nc =
   if (f.length) out.push({ lvl: "warn", i: "✎", t: `${f.length} new client form${f.length > 1 ? "s" : ""} to check`, s: f.map(a => a.name).join(", ") + ". Check the payment, then approve", go: "forms" });
   if (b.length) out.push({ lvl: "ok", i: "🎂", t: `Birthday today: ${b.map(x => x.who.name).join(", ")}`, s: "Send a wish on WhatsApp from Follow-ups", go: "follow" });
   if (isOwner()) salaryDue().filter(x => x.payOn <= iso(addD(today(), 3))).forEach(x => out.push({ lvl: x.payOn < TODAY ? "bad" : "warn", i: "₹", t: `Salary ${x.payOn < TODAY ? "overdue" : x.payOn === TODAY ? "due today" : "due " + fmtS(x.payOn)}: ${x.s.name} ${inr(x.net)}`, s: `${x.s.role} · for ${new Date(x.ym + "-01").toLocaleDateString("en-IN", { month: "long" })}`, go: "staff" }));
+  const eq = enqDue(); if (eq.length) out.push({ lvl: "warn", i: "📞", t: `${eq.length} enquir${eq.length > 1 ? "ies" : "y"} to call today`, s: eq.slice(0, 4).map(e => enqName(e)).join(", ") + (eq.length > 4 ? "…" : ""), go: "enq" });
   if (nc.length) out.push({ lvl: "warn", i: "↺", t: `${nc.length} paid members have not come for 7+ days`, s: "Message them with an offer to bring them back", go: "follow" });
   const cashToday = sum(S.payments.filter(p => p.date === TODAY && p.mode === "Cash" && !p.void), p => p.amount);
   if (cashToday && !S.closings.some(c => c.date === TODAY)) out.push({ lvl: "warn", i: "₹", t: `Close today's cash (${inr(cashToday)} cash today)`, s: "Count the drawer at the end of the day", go: "payments" });
@@ -402,9 +403,9 @@ function memberSheet(id){
   bindCommon(el); $("mPay").onclick = () => { el.remove(); collect(id); }; $("mEdit").onclick = () => { el.remove(); memberForm(id); };
   if ($("mQR")) $("mQR").onclick = () => printCards([m]);
 }
-function memberForm(id){
-  const m = id ? S.members.find(x => x.id === id) : null;
-  const el = sheet(`<h2>${m ? "Edit member" : "New member"}<button class="x" data-x>✕</button></h2>
+function memberForm(id, pre){
+  const m = id ? S.members.find(x => x.id === id) : (pre || null);
+  const el = sheet(`<h2>${m?.id ? "Edit member" : "New member"}<button class="x" data-x>✕</button></h2>
     <label class="f">Full name<input id="fn" value="${esc(m?.name || "")}" autocomplete="off"></label>
     <div class="two"><label class="f">Phone<input id="fp" inputmode="tel" value="${esc(m?.phone || "")}"></label><label class="f">Gender<select id="fg"><option value="M">Male</option><option value="F" ${m?.gender === "F" ? "selected" : ""}>Female</option></select></label></div>
     <label class="f">Personal trainer (optional)<select id="ft"><option value="">None</option>${S.staff.filter(s => s.role === "Trainer").map(s => `<option value="${s.id}" ${m?.trainer === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
@@ -412,12 +413,12 @@ function memberForm(id){
     <div class="two"><label class="f">Address<input id="fad" value="${esc(m?.address || "")}"></label><label class="f">Wedding anniversary (optional)<input id="fan" type="date" value="${esc(m?.anniv || "")}"></label></div>
     <div class="two"><label class="f">Goal<select id="fgo">${["", "Weight loss", "Muscle gain", "General fitness", "Strength", "Sports"].map(g => `<option ${m?.goal === g ? "selected" : ""}>${g}</option>`).join("")}</select></label><label class="f">Health issues<input id="fhe" value="${esc(m?.health || "")}" placeholder="e.g. knee pain, BP"></label></div>
     <label class="f">Notes<textarea id="fnote">${esc(m?.notes || "")}</textarea></label>
-    <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="fsave">${m ? "Save" : "Save & collect fee"}</button></div>`);
+    <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="fsave">${m?.id ? "Save" : "Save & collect fee"}</button></div>`);
   $("fsave").onclick = () => { const name = $("fn").value.trim(), phone = $("fp").value.replace(/\D/g, "").slice(-10);
     const extra = () => ({ dob: $("fdob").value, emergency: $("fem").value.trim(), address: $("fad").value.trim(), anniv: $("fan").value, goal: $("fgo").value, health: $("fhe").value.trim() });
     if (!name) return toast("Enter the name"); if (phone.length !== 10) return toast("Enter a 10-digit phone number");
-    if (!m && S.members.some(x => x.phone === phone)) return toast("A member with this phone already exists");
-    if (m) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
+    if (!(m && m.id) && S.members.some(x => x.phone === phone)) return toast("A member with this phone already exists");
+    if (m && m.id) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
     const code = "RG" + String(101 + S.members.length).padStart(3, "0");
     const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "P1", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() };
     S.members.push(nm); log("Member added", `${code} ${name}`); save(); el.remove(); collect(nm.id); };
@@ -569,6 +570,118 @@ function doCheck(id){
   $("cout").innerHTML = s.k === "expired" || s.k === "none" ? `<div class="checkres" style="background:var(--badbg);color:var(--bad)">✕ ${esc(m.name)}: fee not paid<br><span style="font-size:13px;font-weight:500;color:var(--soft)">Membership ended ${fmt(m.end)}. Collect the fee before training. The owner can see this visit.</span><br><button class="btn bad" id="cfee" style="margin-top:10px">Collect fee now</button></div>`
     : `<div class="checkres" style="background:var(--okbg);color:var(--ok)">✓ Welcome, ${esc(m.name.split(" ")[0])}!<br><span style="font-size:13px;font-weight:500;color:var(--soft)">${s.t}</span></div>`;
   if ($("cfee")) $("cfee").onclick = () => collect(id);
+}
+
+/* ---------- ENQUIRIES (walk-ins & calls → follow-ups → members) ---------- */
+const ENQ_SRC = ["Walk-in", "Friend / reference", "Instagram", "Facebook ad", "Google", "Flex / banner", "Flyer", "Cold calling", "Campaign / offer", "Website", "Other"];
+const ENQ_TAGS = ["Follow up again", "Successful follow-up", "Coming for trial", "Rate too high", "Will join later", "Wrong number", "Not interested", "Other"];
+const ENQ_HEAT = { Hot: "bad", Warm: "warn", Cold: "" };
+const enqList = () => S.enquiries || (S.enquiries = []);
+const enqName = e => (e.first + " " + (e.last || "")).trim();
+const enqMember = e => S.members.find(m => m.phone === e.phone && (m.joined || "") >= (e.date || ""));
+const enqState = e => enqMember(e) ? "joined" : e.status === "lost" ? "lost" : "open";
+const enqDue = () => enqList().filter(e => enqState(e) === "open" && e.next && e.next <= TODAY);
+let eTab = "due", eQ = "", eHeat = "", eSrc = "", eBy = "";
+function enq(){
+  const M = $("main"), L = enqList(), ms = TODAY.slice(0, 7);
+  const mon = L.filter(e => (e.date || "").slice(0, 7) === ms), monJoined = mon.filter(e => enqState(e) === "joined");
+  const trials = L.filter(e => enqState(e) === "open" && e.trial && e.trial >= TODAY);
+  const sets = { due: enqDue(), open: L.filter(e => enqState(e) === "open"), trial: trials, joined: L.filter(e => enqState(e) === "joined"), lost: L.filter(e => enqState(e) === "lost"), all: L };
+  let list = sets[eTab] || L; const q = eQ.toLowerCase().trim();
+  list = list.filter(e => (!q || (enqName(e) + e.phone).toLowerCase().includes(q)) && (!eHeat || e.heat === eHeat) && (!eSrc || e.source === eSrc) && (!eBy || e.by === eBy))
+    .sort((a, b) => eTab === "due" || eTab === "open" ? (a.next || "9").localeCompare(b.next || "9") : eTab === "trial" ? a.trial.localeCompare(b.trial) : (b.date || "").localeCompare(a.date || ""));
+  const srcs = [...new Set([...ENQ_SRC, ...L.map(e => e.source).filter(Boolean)])];
+  const bySrc = {}; L.forEach(e => { const k = e.source || "—", o = bySrc[k] = bySrc[k] || [0, 0]; o[0]++; if (enqState(e) === "joined") o[1]++; });
+  M.innerHTML = top("Enquiries", "People who asked about the gym. Call them on time and turn them into members.", `${isOwner() ? `<button class="btn ghost" id="eCsv">${ic("down")}Export</button>` : ""}<button class="btn acc" id="eNew">${ic("plus")}New enquiry</button>`) +
+  `<div class="kpis"><div class="kpi dark"><span>Call today</span><b>${sets.due.length}</b><small>follow-ups due</small></div>
+    <div class="kpi"><span>Enquiries this month</span><b>${mon.length}</b><small>${L.length} in total</small></div>
+    <div class="kpi ok"><span>Joined this month</span><b>${monJoined.length}</b><small>${mon.length ? Math.round(monJoined.length / mon.length * 100) : 0}% became members</small></div>
+    <div class="kpi"><span>Trials booked</span><b>${trials.length}</b><small>${trials[0] ? "next " + fmtS(trials[0].trial) : "none upcoming"}</small></div></div>
+  <div class="bar"><div class="chips" id="eT">${[["due", "📞 Call today"], ["open", "All open"], ["trial", "Trials"], ["joined", "Joined ✓"], ["lost", "Not joining"], ["all", "All"]].map(([k, t]) => `<button data-t="${k}" class="${eTab === k ? "on" : ""}">${t} <small>${sets[k].length}</small></button>`).join("")}</div></div>
+  <div class="bar" style="flex-wrap:wrap;gap:8px"><label class="search" style="flex:1;min-width:200px">${ic("search")}<input id="eQ" placeholder="Search name or phone" value="${esc(eQ)}"></label>
+    <select id="eH" class="search" style="width:auto;padding:0 14px"><option value="">Hot / Warm / Cold</option>${Object.keys(ENQ_HEAT).map(h => `<option ${eHeat === h ? "selected" : ""}>${h}</option>`).join("")}</select>
+    <select id="eS" class="search" style="width:auto;padding:0 14px"><option value="">All sources</option>${srcs.map(x => `<option ${eSrc === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+    <select id="eB" class="search" style="width:auto;padding:0 14px"><option value="">Attended by: all</option>${S.staff.filter(x => x.active !== false).map(x => `<option value="${x.id}" ${eBy === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}<option value="owner" ${eBy === "owner" ? "selected" : ""}>Owner</option></select></div>
+  <div class="card">${list.length ? `<div class="tw"><table><thead><tr><th>Name</th><th>Interested in</th><th>Next call</th><th class="hide-m">Source</th><th class="hide-m">Attended by</th><th></th></tr></thead><tbody>${list.slice(0, 200).map(e => { const st = enqState(e), late = st === "open" && e.next && e.next < TODAY, last = (e.log || [])[e.log.length - 1];
+      return `<tr class="click" data-e="${e.id}"><td><div class="person">${avatar(enqName(e))}<div><b>${esc(enqName(e))} ${e.heat ? `<span class="tag ${ENQ_HEAT[e.heat]}">${e.heat}</span>` : ""}</b><span>${esc(e.phone)}${last ? " · " + esc(last.text).slice(0, 40) : ""}</span></div></div></td>
+        <td>${esc(e.wants || "—")}${e.trial ? `<br><small style="color:var(--soft)">Trial ${fmtS(e.trial)}</small>` : ""}</td>
+        <td>${st === "joined" ? '<span class="tag ok">Joined</span>' : st === "lost" ? '<span class="tag">Not joining</span>' : e.next ? `<span class="tag ${late ? "bad" : e.next === TODAY ? "warn" : ""}">${late ? "Late · " : ""}${e.next === TODAY ? "Today" : fmtS(e.next)}${e.time ? " " + esc(e.time) : ""}</span>` : "—"}</td>
+        <td class="hide-m">${esc(e.source || "—")}</td><td class="hide-m">${esc(staffName(e.by))}</td>
+        <td class="r" style="white-space:nowrap"><a class="btn ghost sm" href="tel:${esc(e.phone)}" data-stop>📞</a> <button class="btn ghost sm" data-resp="${e.id}" data-stop>Response</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">${eTab === "due" ? "Nobody to call today ✓" : "No enquiries here"}</p>`}</div>
+  ${Object.keys(bySrc).length ? `<div class="card" style="margin-top:14px"><h3>Which source brings members <small>all time</small></h3><div class="bars">${Object.entries(bySrc).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, j]]) => `<div class="row"><span>${esc(k)}</span><span class="t"><i style="width:${n ? j / n * 100 : 0}%"></i></span><b class="num">${j}/${n} joined</b></div>`).join("")}</div></div>` : ""}`;
+  bindCommon(M);
+  $("eNew").onclick = () => enqForm();
+  if ($("eCsv")) $("eCsv").onclick = () => { const rows = [["Date", "Name", "Phone", "Gender", "Area", "Source", "Hot/Warm/Cold", "Interested in", "Trial", "Next call", "Attended by", "Status", "Last response"]].concat(L.map(e => [e.date, enqName(e), e.phone, e.gender, e.area, e.source, e.heat, e.wants, e.trial, e.next, staffName(e.by), enqState(e), ((e.log || []).slice(-1)[0] || {}).text || ""]));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n")], { type: "text/csv" })); a.download = `Rhinos-Gym-Enquiries-${TODAY}.csv`; a.click(); };
+  M.querySelectorAll("#eT [data-t]").forEach(b => b.onclick = () => { eTab = b.dataset.t; enq(); });
+  $("eQ").oninput = e => { eQ = e.target.value; clearTimeout(enq.t); enq.t = setTimeout(() => { enq(); const i = $("eQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
+  $("eH").onchange = e => { eHeat = e.target.value; enq(); }; $("eS").onchange = e => { eSrc = e.target.value; enq(); }; $("eB").onchange = e => { eBy = e.target.value; enq(); };
+  M.querySelectorAll("[data-stop]").forEach(b => b.addEventListener("click", ev => ev.stopPropagation()));
+  M.querySelectorAll("[data-resp]").forEach(b => b.onclick = () => enqResponse(b.dataset.resp));
+  M.querySelectorAll("[data-e]").forEach(r => r.onclick = () => enqSheet(r.dataset.e));
+}
+function enqForm(id){
+  const e = id ? enqList().find(x => x.id === id) : null, tmr = iso(addD(today(), 1));
+  const srcs = [...new Set([...ENQ_SRC, ...enqList().map(x => x.source).filter(Boolean)])], wants = [...activePlans().map(p => p.name), "Personal training", "Not decided"];
+  const staffOpts = [...S.staff.filter(x => x.active !== false).map(x => [x.id, x.name]), ["owner", "Owner"]];
+  const el = sheet(`<h2>${e ? "Edit enquiry" : "New enquiry"}<button class="x" data-x>✕</button></h2>
+    <div class="two"><label class="f">First name *<input id="q1" value="${esc(e?.first || "")}" autocomplete="off"></label><label class="f">Last name<input id="q2" value="${esc(e?.last || "")}" autocomplete="off"></label></div>
+    <div class="two"><label class="f">Phone *<input id="q3" inputmode="tel" value="${esc(e?.phone || "")}"></label><label class="f">Other phone<input id="q4" inputmode="tel" value="${esc(e?.alt || "")}"></label></div>
+    <div id="qdup"></div>
+    <div class="two"><label class="f">Gender *<select id="q5"><option value="M">Male</option><option value="F" ${e?.gender === "F" ? "selected" : ""}>Female</option></select></label><label class="f">Area / address<input id="q6" value="${esc(e?.area || "")}"></label></div>
+    <div class="two"><label class="f">How did they hear about us? *<select id="q7">${srcs.map(x => `<option ${e?.source === x ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__new">+ Add new source…</option></select></label>
+      <label class="f">Hot / Warm / Cold *<select id="q8">${Object.keys(ENQ_HEAT).map(h => `<option ${(e?.heat || "Warm") === h ? "selected" : ""}>${h}</option>`).join("")}</select><small>Hot = will join soon · Cold = just asking</small></label></div>
+    <label class="f" id="q7nw" hidden>New source name<input id="q7n" placeholder="e.g. 15 August offer"></label>
+    <div class="two"><label class="f">Interested in *<select id="q9">${wants.map(w => `<option ${e?.wants === w ? "selected" : ""}>${esc(w)}</option>`).join("")}</select></label><label class="f">Trial date (optional)<input id="q10" type="date" value="${esc(e?.trial || "")}"></label></div>
+    <div class="two"><label class="f">Next call date *<input id="q11" type="date" value="${esc(e?.next || tmr)}"></label><label class="f">Time (optional)<input id="q12" type="time" value="${esc(e?.time || "")}"></label></div>
+    <div class="two"><label class="f">Attended by *<select id="q13">${staffOpts.map(([k, n]) => `<option value="${k}" ${(e?.by || U.staffId) === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label><label class="f">Email (optional)<input id="q14" type="email" value="${esc(e?.email || "")}"></label></div>
+    ${e ? "" : `<label class="f">What did they say? (optional)<textarea id="q15" placeholder="e.g. Asked for 3-month price, will come with a friend"></textarea></label>`}
+    <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="qsave">${e ? "Save" : "Save enquiry"}</button></div>`);
+  $("q7").onchange = () => { $("q7nw").hidden = $("q7").value !== "__new"; if (!$("q7nw").hidden) $("q7n").focus(); };
+  $("q3").oninput = () => { const ph = $("q3").value.replace(/\D/g, "").slice(-10); if (ph.length !== 10) return ($("qdup").innerHTML = "");
+    const m = S.members.find(x => x.phone === ph), o = enqList().find(x => x.phone === ph && x.id !== id);
+    $("qdup").innerHTML = m ? `<div class="al warn"><i>!</i><div><b>Already a member: ${esc(m.name)} (${esc(m.code)})</b><span>${esc(statusOf(m).t)}</span></div></div>` : o ? `<div class="al warn"><i>!</i><div><b>Already enquired on ${fmtS(o.date)}</b><span>${esc(enqName(o))} · ${esc(staffName(o.by))}. Open that one instead.</span></div></div>` : ""; };
+  if (e) $("q3").oninput();
+  $("qsave").onclick = () => { const first = $("q1").value.trim(), phone = $("q3").value.replace(/\D/g, "").slice(-10);
+    let source = $("q7").value; if (source === "__new") source = $("q7n").value.trim();
+    if (!first) return toast("Enter the first name"); if (phone.length !== 10) return toast("Enter a 10-digit phone number"); if (!source) return toast("Type the new source name"); if (!$("q11").value) return toast("Pick the next call date");
+    const data = { first, last: $("q2").value.trim(), phone, alt: $("q4").value.replace(/\D/g, "").slice(-10), gender: $("q5").value, area: $("q6").value.trim(), source, heat: $("q8").value, wants: $("q9").value, trial: $("q10").value, next: $("q11").value, time: $("q12").value, by: $("q13").value, email: $("q14").value.trim() };
+    if (e) { Object.assign(e, data); log("Enquiry edited", enqName(e)); }
+    else { const n = { id: uid("q"), date: TODAY, ts: Date.now(), status: "open", log: [], ...data }; const t = $("q15").value.trim(); if (t) n.log.push({ ts: Date.now(), by: U.staffId, text: t, tag: "First visit" }); enqList().push(n); log("New enquiry", `${enqName(n)} · ${n.heat} · ${n.source}`); eTab = n.next <= TODAY ? "due" : "open"; }
+    save(); el.remove(); toast(e ? "Saved" : "Enquiry saved ✓"); if (view === "enq") enq(); else go("enq"); };
+}
+function enqResponse(id){
+  const e = enqList().find(x => x.id === id); if (!e) return;
+  const trainers = S.staff.filter(x => x.role === "Trainer" && x.active !== false);
+  const el = sheet(`<h2>Call response<button class="x" data-x>✕</button></h2><p style="color:var(--soft);margin:-6px 0 12px">${esc(enqName(e))} · <a href="tel:${esc(e.phone)}" style="color:var(--acc);font-weight:600">${esc(e.phone)}</a></p>
+    <div class="chips" id="rt" style="flex-wrap:wrap">${ENQ_TAGS.map((t, i) => `<button data-tag="${t}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
+    <label class="f" style="margin-top:12px">What did they say? *<textarea id="r1" placeholder="e.g. Will come on Sunday with brother"></textarea></label>
+    <div class="two"><label class="f">Next call date<input id="r2" type="date" value="${iso(addD(today(), 2))}"></label><label class="f">Time<input id="r3" type="time" value="${esc(e.time || "")}"></label></div>
+    <div class="two"><label class="f">Hot / Warm / Cold<select id="r4">${Object.keys(ENQ_HEAT).map(h => `<option ${e.heat === h ? "selected" : ""}>${h}</option>`).join("")}</select></label><label class="f">Book a trial (optional)<input id="r5" type="date" value="${esc(e.trial || "")}"></label></div>
+    ${trainers.length ? `<label class="f">Trial with trainer<select id="r6"><option value="">Any trainer</option>${trainers.map(t => `<option value="${t.id}" ${e.trialBy === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : ""}
+    <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="rsave">Save response</button></div>`, "center");
+  let tag = ENQ_TAGS[0];
+  el.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { tag = b.dataset.tag; el.querySelectorAll("[data-tag]").forEach(x => x.classList.toggle("on", x === b));
+    const closed = /Wrong number|Not interested/.test(tag); $("r2").disabled = closed; if (!$("r1").value.trim() || ENQ_TAGS.includes($("r1").value)) $("r1").value = tag === "Other" ? "" : tag; });
+  $("rsave").onclick = () => { const text = $("r1").value.trim() || tag; const closed = /Wrong number|Not interested/.test(tag);
+    if (!closed && !$("r2").value) return toast("Pick the next call date");
+    (e.log = e.log || []).push({ ts: Date.now(), by: U.staffId, text, tag });
+    Object.assign(e, { heat: $("r4").value, trial: $("r5").value, time: $("r3").value, ...(closed ? { status: "lost", next: "" } : { status: "open", next: $("r2").value }) });
+    if ($("r6")) e.trialBy = $("r6").value;
+    log("Enquiry follow-up", `${enqName(e)}: ${tag}`); save(); el.remove(); toast("Saved ✓"); if (view === "enq") enq(); };
+}
+function enqSheet(id){
+  const e = enqList().find(x => x.id === id); if (!e) return; const st = enqState(e), m = enqMember(e);
+  const el = sheet(`<h2><span class="person">${avatar(enqName(e))}<span>${esc(enqName(e))}<small style="display:block;font-size:12.5px;color:var(--faint);font-weight:500">${esc(e.phone)}${e.alt ? " · " + esc(e.alt) : ""}</small></span></span><button class="x" data-x>✕</button></h2>
+    <div class="status ${st === "joined" ? "ok" : st === "lost" ? "" : ENQ_HEAT[e.heat] || "warn"}"><div><b>${st === "joined" ? `Joined ✓ ${esc(m.name)} (${esc(m.code)})` : st === "lost" ? "Not joining" : `${esc(e.heat || "")} enquiry · next call ${e.next ? fmt(e.next) : "—"}`}</b><span>Interested in ${esc(e.wants || "—")}${e.trial ? ` · trial ${fmt(e.trial)}` : ""}</span></div></div>
+    <div class="card" style="margin-top:12px"><div class="mrow"><span>Enquiry date</span><b>${fmt(e.date)}</b></div><div class="mrow"><span>Source</span><b>${esc(e.source || "—")}</b></div><div class="mrow"><span>Attended by</span><b>${esc(staffName(e.by))}</b></div>
+      ${e.gender ? `<div class="mrow"><span>Gender</span><b>${e.gender === "F" ? "Female" : "Male"}</b></div>` : ""}${e.area ? `<div class="mrow"><span>Area</span><b>${esc(e.area)}</b></div>` : ""}${e.email ? `<div class="mrow"><span>Email</span><b>${esc(e.email)}</b></div>` : ""}</div>
+    <div class="card" style="margin-top:12px"><h3>Call history <small>${(e.log || []).length}</small></h3>${(e.log || []).slice().reverse().map(r => `<div class="al"><i>${r.tag === "First visit" ? "★" : "📞"}</i><div><b>${esc(r.text)}</b><span>${esc(r.tag || "")} · ${esc(staffName(r.by))}</span></div><small>${new Date(r.ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></div>`).join("") || '<p class="empty">No calls yet</p>'}</div>
+    <div class="foot-acts"><a class="btn ghost" href="tel:${esc(e.phone)}">📞 Call</a><a class="btn wa" target="_blank" rel="noopener" href="${waLink(e.phone, `Hi ${e.first}, thanks for visiting Rhino's Gym! 💪 Come for your free trial session any day this week. Any questions, just reply here.`)}">${ic("wa")}WhatsApp</a>
+      <button class="btn ghost" id="qe">Edit</button>${st === "open" ? `<button class="btn ghost" id="qr">Response</button><button class="btn acc" id="qj">Join → member</button>` : ""}</div>`);
+  $("qe").onclick = () => { el.remove(); enqForm(id); };
+  if ($("qr")) $("qr").onclick = () => { el.remove(); enqResponse(id); };
+  if ($("qj")) $("qj").onclick = () => { el.remove(); memberForm(null, { name: enqName(e), phone: e.phone, gender: e.gender, address: e.area, notes: `Enquiry ${fmt(e.date)} · ${e.source}` }); };
 }
 
 /* ---------- FOLLOW-UPS: birthdays, members who stopped coming, expired, renewals ---------- */
@@ -882,6 +995,7 @@ function easyHome(M){
       ${T("🧾", "Salary due", inr(sum(due, x => x.net)), due[0] ? `${due.length} staff · from ${fmtS(due[0].payOn)}` : "nothing due", "staff", "#475569")}
       ${T("🛠️", "Repairs & complaints", openReq, "open", "requests", openReq ? "#b45309" : "#16a34a")}
       ${T("📝", "New forms", pendingForms().length, "to approve", "forms", "#0d9488")}
+      ${T("📞", "Enquiries to call", enqDue().length, "follow-ups today", "enq", enqDue().length ? "#ea580c" : "#16a34a")}
       ${T("🏆", "Competitions", (S.comps || []).filter(c => c.status === "active").length, "running now", "compete", "#ca8a04")}
     </div>
     <div class="card" style="margin-top:16px"><h3>Last 6 months <small>money in vs money out</small></h3>${barChart(last6())}</div>`;

@@ -147,10 +147,25 @@ window.makeDemo = function(){
   [3, 9].forEach((d, k) => { members[20 + k * 11].anniv = "2015-" + iso(addD(today, d)).slice(5); });
   members.forEach((m, k) => { if (k % 9 === 0) m.ref = members[(k + 4) % members.length].id; });   // who referred them
 
+  /* enquiries (walk-ins and calls) */
+  const enquiries = []; const EF = ["Rohan", "Simran", "Gagan", "Neha", "Arjun", "Kirti", "Manpreet", "Sahil", "Jasleen", "Varun", "Ishaan", "Pooja", "Tanveer", "Ritika", "Harjot", "Mehak", "Kunal", "Navneet", "Yuvraj", "Sakshi", "Dilpreet", "Aditya", "Komal", "Rajat"];
+  const EL = ["Sharma", "Gill", "Sandhu", "Kapoor", "Mehra", "Bajwa", "Arora", "Dhillon", "Khanna", "Malhotra"];
+  const SRC = ["Walk-in", "Friend / reference", "Instagram", "Facebook ad", "Google", "Flex / banner", "Walk-in", "Friend / reference"];
+  EF.forEach((f, k) => { const ago = Math.floor(rnd() * 40), d = iso(addD(today, -ago)), heat = pick(["Hot", "Warm", "Warm", "Cold"]), joined = k % 5 === 0;
+    const e = { id: id("q"), date: d, ts: Date.now() - ago * 864e5, first: f, last: pick(EL), phone: "90000" + String(88000 + k).padStart(5, "0"), gender: /Simran|Neha|Kirti|Jasleen|Pooja|Ritika|Mehak|Sakshi|Komal|Navneet/.test(f) ? "F" : "M",
+      area: pick(["Ranjit Avenue", "Green Avenue", "Lawrence Road", "Majitha Road", "Basant Avenue"]), source: pick(SRC), heat, wants: pick(plans).name, by: pick(["s1", "s2"]), status: k % 7 === 3 ? "lost" : "open",
+      next: k % 7 === 3 ? "" : iso(addD(today, k < 6 ? 0 : k < 9 ? -1 : 1 + (k % 6))), time: k < 6 ? pick(["11:00", "17:30", "19:00", ""]) : "", trial: k % 4 === 1 ? iso(addD(today, 1 + (k % 3))) : "",
+      log: [{ ts: Date.now() - ago * 864e5, by: "s1", text: pick(["Asked for 3-month price", "Came with a friend, liked the gym", "Wants evening batch", "Asked about personal training", "Called after seeing Instagram"]), tag: "First visit" }] };
+    if (ago > 3) e.log.push({ ts: Date.now() - (ago - 2) * 864e5, by: "s2", text: pick(["Will come on Sunday", "Rate too high, wants discount", "Busy this week, call again", "Coming for trial"]), tag: pick(["Follow up again", "Rate too high", "Coming for trial"]) });
+    if (k % 7 === 3) e.log.push({ ts: Date.now() - 864e5, by: "s1", text: "Joined another gym", tag: "Not interested" });
+    enquiries.push(e);
+    if (joined) { const jd = addD(today, -Math.max(0, ago - 3)), p = plans[0], end = addD(addM(jd, p.months), -1), m = { id: id("m"), code: "RG" + (900 + k), name: f + " " + e.last, phone: e.phone, gender: e.gender, plan: p.id, joined: iso(jd), start: iso(jd), end: iso(end), trainer: null };
+      members.push(m); pay({ date: iso(jd), memberId: m.id, planId: p.id, from: iso(jd), to: iso(end), list: p.price, discount: 0, discReason: "", amount: p.price, mode: "UPI", by: pick(collectors) }); } });
+
   audit.push({ id: "l0", ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
   return { v: 1, demo: true, gym: { name: "Rhino's Gym", phone: "+91 75288 18080", address: "D-Block, Ranjit Avenue, Amritsar" },
     settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹" },
-    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length, staffAtt, requests, songs, queue, comps, scores,
+    plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length, staffAtt, requests, songs, queue, comps, scores, enquiries,
     offers: ["Come back this week and get 10% off your next plan", "Renew today: 1 extra week free on a Quarterly plan", "Bring a friend: both of you get ₹300 off"],
     applications: [
       { id: id("f"), ts: Date.now() - 3 * 3600e3, kind: "new", name: "Gurkirat Singh", phone: "9000077001", dob: "2001-04-12", gender: "M", address: "Ranjit Avenue, Amritsar", emergency: "9000077002", goal: "Muscle gain", health: "", plan: "P3", pt: "", payMode: "UPI", utr: "4521 8890 1123", shot: "", status: "pending" },

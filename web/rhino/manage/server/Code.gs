@@ -11,9 +11,9 @@
  *  - Visits, cash closings and the audit log are add-only.
  *  - Every change is stamped with who made it and the server time.
  */
-var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores"];
+var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores", "enquiries"];
 var KV = ["settings", "gym", "offers", "notify"];
-var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1, staffAtt: 1, requests: 1, queue: 1, scores: 1 };
+var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1, staffAtt: 1, requests: 1, queue: 1, scores: 1, enquiries: 1 };
 var ADD_ONLY = { visits: 1, closings: 1, audit: 1, scores: 1 };
 var VOID_FIELDS = ["void", "voidReason", "voidBy", "voidAt"];
 var MAX_CELL = 49000;
@@ -182,6 +182,7 @@ function notifyEvents_(u, events) {
   events.forEach(function (e) { var r = e.rec;
     if (e.col === "payments" && !e.old && !r.void) notify_("💰 " + inr_(r.amount) + " received", M(r.memberId).name + " · " + P(r.planId).name + "\n" + r.mode + " · collected by " + SN(r.by) + (r.discount ? "\nDiscount " + inr_(r.discount) + (r.discReason ? " (" + r.discReason + ")" : "") : ""), { kind: "payment", priority: r.discount > lim ? 4 : 3, tags: r.discount > lim ? "warning" : "moneybag" });
     if (e.col === "payments" && e.old && !e.old.void && r.void) notify_("❌ Receipt " + r.no + " cancelled", inr_(r.amount) + " from " + M(r.memberId).name + "\nCancelled by " + SN(r.voidBy) + ": " + (r.voidReason || ""), { kind: "cancel", priority: 5, tags: "rotating_light" });
+    if (e.col === "enquiries" && !e.old) notify_("📞 New enquiry: " + ((r.first || "") + " " + (r.last || "")).trim() + (r.heat ? " (" + r.heat + ")" : ""), "Wants " + (r.wants || "—") + " · from " + (r.source || "—") + "\nAttended by " + SN(r.by) + (r.next ? " · call on " + r.next : ""), { kind: "enquiry", priority: r.heat === "Hot" ? 4 : 3, tags: "telephone_receiver" });
     if (e.col === "closings" && !e.old) notify_(r.diff < 0 ? "🚨 Cash SHORT " + inr_(-r.diff) : "🧾 Cash counted", "Should be " + inr_(r.expected) + ", counted " + inr_(r.counted) + " by " + SN(r.by) + (r.note ? "\n“" + r.note + "”" : ""), { kind: "cash", priority: r.diff < 0 ? 5 : 2, tags: r.diff < 0 ? "rotating_light" : "white_check_mark" });
     if (e.col === "expenses" && !e.old) notify_("💸 Expense " + inr_(r.amount), r.cat + " · " + (r.note || "") + "\n" + r.mode + " · by " + SN(r.by), { kind: "expense", priority: 3, tags: "money_with_wings" });
     if (e.col === "requests" && !e.old) notify_("🛠️ " + (r.type === "repair" ? "Machine broken" : r.type), (r.machine ? r.machine + ": " : "") + r.text + "\nFrom " + r.name, { kind: "request", priority: 4, tags: "wrench" });
@@ -204,10 +205,12 @@ function morningSummary() {
   var mem = readAll_("members", 0), due = mem.filter(function (m) { return m.end && m.end >= t && m.end <= in7; }), endToday = due.filter(function (m) { return m.end === t; });
   var bd = mem.filter(function (m) { return m.dob && m.dob.slice(5) === md; }), open = readAll_("requests", 0).filter(function (r) { return r.status !== "done" && r.type !== "feedback"; });
   var forms = readAll_("applications", 0).filter(function (a) { return a.status === "pending"; });
+  var mph = {}; mem.forEach(function (m) { mph[m.phone] = 1; });
+  var calls = readAll_("enquiries", 0).filter(function (q) { return q.status !== "lost" && q.next && q.next <= t && !mph[q.phone]; });
   var by = {}; pays.forEach(function (p) { by[p.mode] = (by[p.mode] || 0) + p.amount; });
   notify_("☀️ Good morning: Rhino's Gym", "Yesterday: " + inr_(pays.reduce(function (a, p) { return a + p.amount; }, 0)) + " (" + pays.length + " receipts)" + (Object.keys(by).length ? "\n" + Object.keys(by).map(function (k) { return k + " " + inr_(by[k]); }).join(" · ") : "") +
     "\n🔁 Renewals: " + endToday.length + " end today, " + due.length + " this week" + (bd.length ? "\n🎂 Birthdays: " + bd.map(function (m) { return m.name; }).join(", ") : "") +
-    (open.length ? "\n🛠️ Open repairs/complaints: " + open.length : "") + (forms.length ? "\n📝 Forms to approve: " + forms.length : ""), { kind: "daily", priority: 3, tags: "sunny" });
+    (open.length ? "\n🛠️ Open repairs/complaints: " + open.length : "") + (forms.length ? "\n📝 Forms to approve: " + forms.length : "") + (calls.length ? "\n📞 Enquiries to call today: " + calls.length : ""), { kind: "daily", priority: 3, tags: "sunny" });
 }
 function nightSummary() {
   var t = day_(0), pays = readAll_("payments", 0).filter(function (p) { return p.date === t && !p.void; }), cash = pays.filter(function (p) { return p.mode === "Cash"; }).reduce(function (a, p) { return a + p.amount; }, 0);

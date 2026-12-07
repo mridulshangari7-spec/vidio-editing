@@ -580,3 +580,5 @@ html[data-theme="day"]{--ink:#08121a;--soft:rgba(8,18,26,.62);--faint:rgba(8,18,
 @media (min-width:1100px){.rside button{min-height:38px}.rs-h{padding:12px 12px 4px}.rs-foot button{min-height:50px}}
 @media (min-width:1100px) and (max-height:860px){.rside button{min-height:34px;font-size:13.5px}.rs-h{padding:8px 12px 3px}.rs-brand{padding-bottom:10px}}
 @media (max-width:900px){#main{display:flex;flex-direction:column}#main>.phead{order:-2}#main>.pstats{order:-1}}
+.person b .tag{display:inline-flex;width:auto;margin:0 0 0 6px;vertical-align:middle;font-size:11px;padding:1px 8px}
+.foot-acts{flex-wrap:wrap}
