@@ -17,7 +17,8 @@ window.makeDemo = function(){
     { id: "P3", name: "Quarterly", months: 3, price: 4000, pt: false },
     { id: "P6", name: "Half-yearly", months: 6, price: 7500, pt: false },
     { id: "P12", name: "Yearly", months: 12, price: 13000, pt: false },
-    { id: "PT", name: "Personal training (1 month)", months: 1, price: 5000, pt: true }
+    { id: "PT", name: "Personal training (1 month)", months: 1, price: 5000, pt: true, sessions: 26 },
+    { id: "PT3", name: "PT 3+1 months", months: 4, price: 25000, pt: true, sessions: 52 }
   ];
   const staff = [
     { id: "s1", name: "Rohit Sharma", role: "Manager", phone: "9000000101", salary: 25000, payDay: 1, joined: iso(addM(today, -20)), active: true, ptShare: 0, dob: "1991-" + iso(addD(today, 3)).slice(5) },
@@ -162,9 +163,14 @@ window.makeDemo = function(){
     if (joined) { const jd = addD(today, -Math.max(0, ago - 3)), p = plans[0], end = addD(addM(jd, p.months), -1), m = { id: id("m"), code: "RG" + (900 + k), name: f + " " + e.last, phone: e.phone, gender: e.gender, plan: p.id, joined: iso(jd), start: iso(jd), end: iso(end), trainer: null };
       members.push(m); pay({ date: iso(jd), memberId: m.id, planId: p.id, from: iso(jd), to: iso(end), list: p.price, discount: 0, discReason: "", amount: p.price, mode: "UPI", by: pick(collectors) }); } });
 
+  /* part payments (balance still due) and PT sessions */
+  payments.filter(p => !p.void && p.date >= iso(addD(today, -20)) && !p.kind).slice(0, 4).forEach((p, k) => { const due = [500, 1000, 1500, 2000][k]; if (p.amount > due) { p.amount -= due; p.due = due; } });
+  payments.filter(p => !p.void && p.planId === "PT" && p.to >= iso(today)).forEach(p => { const n = 3 + Math.floor(rnd() * 14); for (let i = 0; i < n; i++) { const d = iso(addD(new Date(p.from), i * 2)); if (d <= iso(today)) visits.push({ id: id("v"), kind: "pt", memberId: p.memberId, trainer: p.trainer || "s3", date: d, time: "07:00", by: "s3" }); } });
   audit.push({ id: "l0", ts: Date.now() - 60000, who: "System", action: "Demo data loaded", detail: "Sample members, payments, staff and expenses" });
   return { v: 1, demo: true, gym: { name: "Rhino's Gym", phone: "+91 75288 18080", address: "D-Block, Ranjit Avenue, Amritsar" },
-    settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹" },
+    settings: { ownerPin: "0000", managerPin: "1111", deskPin: "2222", discountLimit: 500, currency: "₹", products: [
+      { id: "pr1", name: "Whey protein scoop", price: 150, stock: 40, stockAt: 0 }, { id: "pr2", name: "Protein shake", price: 180, stock: null }, { id: "pr3", name: "Water bottle", price: 20, stock: 48, stockAt: 0 },
+      { id: "pr4", name: "Energy drink", price: 120, stock: 2, stockAt: 0 }, { id: "pr5", name: "Pre-workout scoop", price: 100, stock: 25, stockAt: 0 }, { id: "pr6", name: "Gym towel", price: 250, stock: 10, stockAt: 0 }] },
     plans, staff, members, payments, visits, expenses, salaryPays, advances, closings, audit, seq: payments.length, staffAtt, requests, songs, queue, comps, scores, enquiries,
     offers: ["Come back this week and get 10% off your next plan", "Renew today: 1 extra week free on a Quarterly plan", "Bring a friend: both of you get ₹300 off"],
     applications: [
