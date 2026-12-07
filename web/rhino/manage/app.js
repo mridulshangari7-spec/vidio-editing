@@ -370,7 +370,7 @@ let mFilter = "all", mQ = "", mLimit = 60;
 function members(){
   const M = $("main");
   const counts = { all: S.members.length }; S.members.forEach(m => { const k = statusOf(m).k; counts[k] = (counts[k] || 0) + 1; });
-  M.innerHTML = top("Members", `${counts.all} members · ${(counts.active || 0) + (counts.expiring || 0)} active`, `<button class="btn acc" id="addM">${ic("plus")}New member</button>`) +
+  M.innerHTML = top("Members", `${counts.all} members · ${(counts.active || 0) + (counts.expiring || 0)} active`, `<button class="btn ghost" id="qrAll">🪪 Print QR cards</button><button class="btn acc" id="addM">${ic("plus")}New member</button>`) +
     `<div class="bar"><label class="search">${ic("search")}<input id="mq" placeholder="Search name, phone or ID" value="${esc(mQ)}"></label>
     <div class="chips" id="mf">${[["all", "All"], ["active", "Active"], ["expiring", "Expiring"], ["expired", "Expired"]].map(([k, t]) => `<button data-f="${k}" class="${mFilter === k ? "on" : ""}">${t} ${counts[k] || 0}</button>`).join("")}</div></div>
     <div class="card" id="mlist"></div>`;
@@ -385,6 +385,7 @@ function members(){
   $("mq").oninput = e => { mQ = e.target.value; mLimit = 60; clearTimeout(draw.t); draw.t = setTimeout(draw, 120); };
   $("mf").onclick = e => { const b = e.target.closest("button"); if (!b) return; mFilter = b.dataset.f; mLimit = 60; members(); };
   $("addM").onclick = () => memberForm(); draw();
+  $("qrAll").onclick = () => { const act = S.members.filter(m => ["active", "expiring"].includes(statusOf(m).k)).sort((a, b) => a.name.localeCompare(b.name)); if (!act.length) return toast("No active members"); if (confirm(`Print QR cards for ${act.length} active members? (12 per A4 page)`)) printCards(act); };
 }
 function sheet(html, mode){ const el = document.createElement("div"); el.className = "sheet" + (mode ? " " + mode : ""); el.setAttribute("data-lenis-prevent", ""); el.innerHTML = `<div class="in">${html}</div>`; document.body.appendChild(el);
   el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-x]")) el.remove(); }); return el; }
@@ -397,8 +398,9 @@ function memberSheet(id){
       <div class="mrow"><span>Visits (last 14 days)</span><b>${vis.filter(v => v.date >= iso(addD(today(), -14))).length}</b></div><div class="mrow"><span>Personal trainer</span><b>${m.trainer ? esc(staffName(m.trainer)) : "—"}</b></div>${m.notes ? `<div class="mrow"><span>Notes</span><b>${esc(m.notes)}</b></div>` : ""}</div>
     <div class="card" style="margin-top:12px"><h3>Payment history <small>${pays.length} receipts</small></h3>${pays.length ? `<div class="tw"><table><tbody>${pays.map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.date)} · ${esc(staffName(p.by))}</span></td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.from)} → ${fmtS(p.to)}</span></td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No payments yet</p>'}</div>
     <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, s.k === "expired" ? `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership ended on ${fmt(m.end)}. Renew today and keep your streak going! 💪` : `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership is valid till ${fmt(m.end)}. See you at the gym! 💪`)}">${ic("wa")}WhatsApp</a>
-      <button class="btn ghost" id="mEdit">Edit</button><button class="btn acc" id="mPay">${s.k === "active" ? "Add payment" : "Renew"}</button></div>`);
+      <button class="btn ghost" id="mQR">QR card</button><button class="btn ghost" id="mEdit">Edit</button><button class="btn acc" id="mPay">${s.k === "active" ? "Add payment" : "Renew"}</button></div>`);
   bindCommon(el); $("mPay").onclick = () => { el.remove(); collect(id); }; $("mEdit").onclick = () => { el.remove(); memberForm(id); };
+  if ($("mQR")) $("mQR").onclick = () => printCards([m]);
 }
 function memberForm(id){
   const m = id ? S.members.find(x => x.id === id) : null;
@@ -522,7 +524,7 @@ function cashClose(){
 /* ---------- CHECK-IN ---------- */
 function check(){
   const M = $("main"); const tv = S.visits.filter(v => v.date === TODAY).sort((a, b) => b.time.localeCompare(a.time));
-  M.innerHTML = top("Check-in", `${tv.length} visits today. Search the member when they walk in.`, isOwner() ? "" : `<button class="btn acc" id="pc">${ic("plus")}Collect fee</button>`) +
+  M.innerHTML = top("Check-in", `${tv.length} visits today. Scan the member's QR card, or search their name.`, `<button class="btn ghost" id="camB">📷 Scan QR</button>` + (isOwner() ? "" : `<button class="btn acc" id="pc">${ic("plus")}Collect fee</button>`)) +
   `<div class="grid g2"><div class="card"><label class="search" style="height:52px">${ic("search")}<input id="cq" placeholder="Name, phone or member ID" autocomplete="off" style="font-size:16px"></label><div id="cres"></div><div id="cout"></div></div>
    <div class="card"><h3>Today <small>${tv.length} in</small></h3>${tv.length ? `<div class="tw"><table><tbody>${tv.map(v => { const m = member(v.memberId), s = statusOf(m); return `<tr class="click" data-m="${m.id}"><td><div class="person">${avatar(m.name)}<div><b>${esc(m.name)}</b><span>${esc(v.time)} · by ${esc(staffName(v.by).split(" ")[0])}</span></div></div></td><td class="r"><span class="tag ${s.c}">${s.k === "expired" ? "Not paid" : "OK"}</span></td></tr>`; }).join("")}</tbody></table></div>` : '<p class="empty">Nobody yet</p>'}</div></div>`;
   bindCommon(M); if ($("pc")) $("pc").onclick = () => collect();
@@ -530,8 +532,35 @@ function check(){
     const list = S.members.filter(m => (m.name + m.phone + m.code).toLowerCase().includes(q)).slice(0, 6);
     $("cres").innerHTML = list.map(m => { const s = statusOf(m); return `<div class="mrow" style="cursor:pointer;align-items:center" data-ci="${m.id}"><span class="person">${avatar(m.name)}<span><b style="color:var(--ink)">${esc(m.name)}</b><span>${esc(m.code)} · ${esc(m.phone)}</span></span></span><span class="tag ${s.c}">${s.t}</span></div>`; }).join("") || '<p class="empty">No member found</p>';
     $("cres").querySelectorAll("[data-ci]").forEach(r => r.onclick = () => doCheck(r.dataset.ci)); };
+  // USB / Bluetooth QR scanners type the member ID and press Enter
+  $("cq").onkeydown = e => { if (e.key !== "Enter") return; const m = findByScan(e.target.value); if (m) doCheck(m.id); else if (e.target.value.trim()) $("cout").innerHTML = `<div class="checkres" style="background:var(--badbg);color:var(--bad)">✕ No member with ID “${esc(e.target.value.trim())}”</div>`; e.target.value = ""; };
+  $("camB").onclick = camScan;
   $("cq").focus();
 }
+function findByScan(v){ v = String(v || "").trim(); if (!v) return null; const m1 = v.match(/[?&]m=([^&]+)/); if (m1) v = decodeURIComponent(m1[1]);
+  const up = v.toUpperCase(), dg = v.replace(/\D/g, "").slice(-10);
+  return S.members.find(m => String(m.code || "").toUpperCase() === up) || (dg.length === 10 ? S.members.find(m => String(m.phone || "").replace(/\D/g, "").slice(-10) === dg) : null); }
+async function camScan(){
+  const el = sheet(`<h2>Scan member QR<button class="x" data-x>✕</button></h2><video id="camV" playsinline muted style="width:100%;border-radius:20px;background:#000;aspect-ratio:3/4;object-fit:cover"></video><p class="hint" id="camT">Point the camera at the member's QR card</p>`, "center");
+  let stream, stop = false; const close = () => { stop = true; if (stream) stream.getTracks().forEach(t => t.stop()); };
+  el.querySelector("[data-x]").addEventListener("click", close);
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); } catch (e) { $("camT").textContent = "Camera not allowed. Allow camera access, or use the search box."; return; }
+  const v = $("camV"); v.srcObject = stream; await v.play();
+  let detect;
+  if ("BarcodeDetector" in window) { const bd = new BarcodeDetector({ formats: ["qr_code"] }); detect = async () => ((await bd.detect(v))[0] || {}).rawValue; }
+  else { await new Promise((ok, no) => { if (window.jsQR) return ok(); const sc = document.createElement("script"); sc.src = "jsqr.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }).catch(() => {});
+    const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+    detect = async () => { if (!window.jsQR || !v.videoWidth) return; c.width = v.videoWidth; c.height = v.videoHeight; x.drawImage(v, 0, 0); const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); return r && r.data; }; }
+  (async function loop(){ if (stop || !document.body.contains(el)) return close(); try { const val = await detect(); if (val) { const m = findByScan(val); if (m) { close(); el.remove(); doCheck(m.id); return; } $("camT").textContent = "Not a Rhino's member QR"; } } catch (e) {} setTimeout(loop, 250); })(); }
+/* ---------- member QR cards (print) ---------- */
+function loadQR(){ return window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "qrcode.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+async function printCards(list){
+  const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups to print cards"); return; }   // open first, so the browser allows it
+  w.document.write("<p style='font-family:Arial;padding:20px'>Making cards…</p>");
+  try { await loadQR(); } catch (e) { w.close(); toast("Could not make QR codes"); return; }
+  const card = m => { const q = qrcode(0, "M"); q.addData(String(m.code)); q.make(); return `<div class="c"><div class="t"><img src="../img/logo.png"><div><b>RHINO'S GYM</b><span>Member card</span></div></div><div class="q">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><b class="n">${esc(m.name)}</b><span class="i">${esc(m.code)}</span><small>Show this at the desk to check in</small></div>`; };
+  w.document.open(); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Rhino's Gym member cards</title><base href="${location.href}"><style>@page{size:A4;margin:10mm}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}.c{border:1px dashed #999;border-radius:4mm;padding:4mm;text-align:center;break-inside:avoid;height:82mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between}.t{display:flex;gap:2mm;align-items:center;text-align:left}.t img{width:10mm;height:10mm;border-radius:50%}.t b{display:block;font-size:11pt;letter-spacing:.05em}.t span{font-size:8pt;color:#666}.q{width:38mm;height:38mm}.q svg{width:100%;height:100%}.n{font-size:11pt}.i{font-size:13pt;font-weight:700;letter-spacing:.08em}small{font-size:7pt;color:#666}</style></head><body><div class="g">${list.map(card).join("")}</div><script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close(); }
 function doCheck(id){
   const m = member(id), s = statusOf(m), t = new Date();
   S.visits.push({ id: uid("v"), memberId: id, date: TODAY, time: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, by: U.staffId });
