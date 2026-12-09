@@ -33,7 +33,7 @@ async function forward(env, sn, logs){
 }
 export default {
   async fetch(req, env){
-    const url = new URL(req.url), sn = url.searchParams.get("SN") || "", p = url.pathname.replace(/\/+$/, "");
+    const url = new URL(req.url), sn = url.searchParams.get("SN") || "", p = url.pathname.replace(/\/+$/, "").replace(/\.aspx$/i, "");   // some eSSL models add .aspx
     const body = req.method === "POST" ? await req.text() : "";
     if (p.includes("iclock") && !p.endsWith("/getrequest")) console.log(req.method, url.pathname + url.search, body.slice(0, 400).replace(/\t/g, " | "));
     if (p === "" || p === "/") return OK("Rhino's Gym attendance relay is running ✓");
