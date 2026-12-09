@@ -582,3 +582,29 @@ html[data-theme="day"]{--ink:#08121a;--soft:rgba(8,18,26,.62);--faint:rgba(8,18,
 @media (max-width:900px){#main{display:flex;flex-direction:column}#main>.phead{order:-2}#main>.pstats{order:-1}}
 .person b .tag{display:inline-flex;width:auto;margin:0 0 0 6px;vertical-align:middle;font-size:11px;padding:1px 8px}
 .foot-acts{flex-wrap:wrap}
+/* ============ QA fixes: readable dropdowns in day + night ============ */
+html[data-theme="day"]{color-scheme:light}
+html[data-theme="night"]{color-scheme:dark}
+select option,select optgroup{color:#0b1620;background:#ffffff}
+html[data-theme="night"] select option,html[data-theme="night"] select optgroup{color:#f2f6f8;background:#14202b}
+select option:checked{font-weight:600}
+select:disabled,input:disabled{opacity:.55}
+.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two>*,.f input,.f select{min-width:0}
+input[type="date"],input[type="time"]{min-width:0;max-width:100%}
+/* night: brighter labels and status colours */
+html[data-theme="night"]{--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+html[data-theme="night"] .tag{background:rgba(255,255,255,.1);color:#e6edf2}
+html[data-theme="night"] .tag.ok{background:rgba(52,211,153,.18);color:#6ee7b7}
+html[data-theme="night"] .tag.bad{background:rgba(248,113,113,.2);color:#fca5a5}
+html[data-theme="night"] .tag.warn{background:rgba(251,191,36,.2);color:#fcd34d}
+html[data-theme="night"] .tag.acc{background:rgba(95,195,217,.2);color:#8be3f5}
+html[data-theme="night"] .btn.bad{background:#dc2626}html[data-theme="night"] .btn.ok{background:#16a34a}
+html[data-theme="day"] .kpi.dark{background-color:transparent;background-image:linear-gradient(140deg,#2a93b0,#1f6f86 55%,#163f5c);color:#fff}
+html[data-theme="day"] .kpi.dark span,html[data-theme="day"] .kpi.dark small{color:rgba(255,255,255,.85)}
+.btn.wa{background:#1da851;color:#fff}
+html[data-theme="day"] .foot-acts{background:rgba(240,246,248,.92)}
+html[data-theme="night"] .foot-acts{background:rgba(14,22,30,.94);box-shadow:0 -1px 0 rgba(255,255,255,.08)}
+html[data-theme="night"] .btn.ghost{background:rgba(255,255,255,.1);color:#f2f6f8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+html[data-theme="night"] select.btn.ghost{background:rgba(255,255,255,.1);color:#f2f6f8}
+/* QR cards not used at Rhino's (face machine instead) – hide the buttons, keep the feature for later */
+#qrAll,#camB,#mQR{display:none!important}
