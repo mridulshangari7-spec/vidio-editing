@@ -12,12 +12,17 @@ function options(sn){
     "TransTimes=00:00;14:05", "TransInterval=1", "TransFlag=TransData AttLog", "TimeZone=5.5", "Realtime=1", "Encrypt=None", "ServerVer=2.4.1", "PushProtocolVer=2.4.1"].join("\n");
 }
 function parseAttlog(body){
+  // Handles both formats: classic "PIN<TAB>2026-12-09 21:10:05<TAB>…" and newer "time=…<TAB>pin=…<TAB>…"
   const now = Date.now(), out = [];
-  for (const line of body.split(/\r?\n/)) {
-    const f = line.split("\t"); if (f.length < 2) continue;
-    const pin = (f[0] || "").replace(/^PIN=/, "").trim(), ts = (f[1] || "").trim();
-    if (!/^\d+$/.test(pin) || !/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(ts)) continue;
-    const t = Date.parse(ts.replace(" ", "T") + "+05:30"); if (isNaN(t) || now - t > MAX_AGE_H * 3600e3) continue;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    let pin = "", ts = "";
+    if (/(^|\t)\s*(pin|PIN|time|TIME)=/.test(line)) {
+      const o = {}; line.split("\t").forEach(kv => { const i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i).trim().toLowerCase()] = kv.slice(i + 1).trim(); });
+      pin = o.pin || o.userid || o.user_id || ""; ts = o.time || o.checktime || o.datetime || "";
+    } else { const f = line.split("\t"); pin = (f[0] || "").replace(/^PIN=/i, "").trim(); ts = (f[1] || "").trim(); }
+    if (!/^\w+$/.test(pin) || pin === "0" || !/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(ts)) continue;
+    const t = Date.parse(ts.replace(" ", "T").slice(0, 19) + "+05:30"); if (isNaN(t) || now - t > MAX_AGE_H * 3600e3) continue;
     out.push({ pin, ts: ts.slice(0, 19) });
   }
   return out;
@@ -29,6 +34,8 @@ async function forward(env, sn, logs){
 export default {
   async fetch(req, env){
     const url = new URL(req.url), sn = url.searchParams.get("SN") || "", p = url.pathname.replace(/\/+$/, "");
+    const body = req.method === "POST" ? await req.text() : "";
+    if (p.includes("iclock") && !p.endsWith("/getrequest")) console.log(req.method, url.pathname + url.search, body.slice(0, 400).replace(/\t/g, " | "));
     if (p === "" || p === "/") return OK("Rhino's Gym attendance relay is running ✓");
     if (p.endsWith("/iclock/registry")) return OK("RegistryCode=RHINOS01");
     if (p.endsWith("/iclock/cdata") && req.method === "GET") return OK(options(sn));
@@ -37,10 +44,11 @@ export default {
     if (p.endsWith("/iclock/devicecmd")) return OK("OK");
     if (p.endsWith("/iclock/ping")) return OK("OK");
     if (p.endsWith("/iclock/cdata") && req.method === "POST") {
-      const body = await req.text(), table = (url.searchParams.get("table") || "").toUpperCase();
-      if (table === "ATTLOG" || table === "RTLOG") {
+      const table = (url.searchParams.get("table") || "").toUpperCase();
+      if (table === "ATTLOG" || table === "RTLOG" || /(^|\t)\s*(time|pin)=/i.test(body) && !/^(USER|USERINFO|BIODATA|OPERLOG|ATTPHOTO|USERPIC|BIOPHOTO)/i.test(table)) {
         const logs = parseAttlog(body), lines = body.split(/\r?\n/).filter(Boolean).length;
-        if (logs.length) { try { await forward(env, sn, logs); } catch (e) { console.log("forward failed", e.message); return new Response("ERROR", { status: 500 }); } }   // machine retries later
+        console.log("punches found:", JSON.stringify(logs));
+        if (logs.length) { try { const j = await forward(env, sn, logs); console.log("saved:", JSON.stringify(j)); } catch (e) { console.log("forward failed", e.message); return new Response("ERROR", { status: 500 }); } }   // machine retries later
         return OK("OK: " + lines);
       }
       return OK("OK: " + body.split(/\r?\n/).filter(Boolean).length);   // users, photos, operation logs: accept and ignore
