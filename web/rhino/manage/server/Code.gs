@@ -94,7 +94,7 @@ function device_(r) {
     if (newV.length) upsertMany_("visits", newV, now);
     var attRecs = Object.keys(att).map(function (k) { return att[k]; }); if (attRecs.length) upsertMany_("staffAtt", attRecs, now);
     var unk = (d.unknown || []).concat(Object.keys(unknown)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(-30);
-    kvPut_("device", { key: d.key, seen: now, sn: r.sn || d.sn || "", unknown: unk }, now);
+    if (logs.length) kvPut_("device", { key: d.key, seen: now, sn: r.sn || d.sn || "", unknown: unk }, now);
   } finally { lock.releaseLock(); }
   warn.forEach(function (m) { try { notify_("🚫 " + m.name + " came in · fee not paid", "Membership ended " + m.end + ". Collect the fee at the desk.", { kind: "nopay", priority: 4, tags: "no_entry" }); } catch (e) {} });
   try { notifyEvents_({ role: "device", staffId: "device" }, events); } catch (e) {}
