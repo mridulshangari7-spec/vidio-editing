@@ -4,7 +4,7 @@
    Settings → Variables and Secrets:
      GAS_URL     text    the gym's Apps Script web-app link (…/exec)
      DEVICE_KEY  secret  the key shown in the gym software: Settings → Face / fingerprint machine */
-const OK = (t = "OK") => new Response(t, { headers: { "Content-Type": "text/plain" } });
+const OK = (t = "OK") => new Response(t, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 const MAX_AGE_H = 48;   // ignore old punches the machine may re-send (history stays on the machine)
 
 function options(sn){
