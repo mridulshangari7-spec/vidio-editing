@@ -12,7 +12,7 @@
  *  - Every change is stamped with who made it and the server time.
  */
 var COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores", "enquiries"];
-var KV = ["settings", "gym", "offers", "notify"];
+var KV = ["settings", "gym", "offers", "notify", "device"];
 var STAFF_COLS = { members: 1, payments: 1, visits: 1, expenses: 1, closings: 1, applications: 1, audit: 1, staffAtt: 1, requests: 1, queue: 1, scores: 1, enquiries: 1 };
 var ADD_ONLY = { visits: 1, closings: 1, audit: 1, scores: 1 };
 var VOID_FIELDS = ["void", "voidReason", "voidBy", "voidAt"];
@@ -55,6 +55,7 @@ function handle_(r) {
     case "hub": return hub_();
     case "request": return request_(r.req);
     case "queueAdd": return queueAdd_(r.songId, r.name, r.phone);
+    case "device": return device_(r);
   }
   var u = auth_(r.token);
   switch (r.action) {
@@ -66,6 +67,38 @@ function handle_(r) {
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
   }
   throw new Error("Unknown action");
+}
+
+/* ---------------- eSSL face machine (via the attendance relay) ----------------
+   The relay sends { action:"device", key, sn, logs:[{ pin, ts:"YYYY-MM-DD HH:MM:SS" }] }.
+   Members are matched by member code (same as the machine user ID); staff by staff.deviceId.
+   One visit per member per day; staff get first punch = in, last punch = out. */
+function device_(r) {
+  var d = kvGet_("device") || {}; if (!d.key || String(r.key) !== String(d.key)) throw new Error("Bad machine key");
+  var logs = (r.logs || []).filter(function (l) { return l && l.pin && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(String(l.ts)); });
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var now = Date.now(), byCode = {}, byDev = {}, unknown = {}, events = [], vIdx = indexOf_("visits"), aIdx = indexOf_("staffAtt"), newV = [], att = {}, warn = [];
+    readAll_("members", 0).forEach(function (m) { if (m.code != null) byCode[String(m.code).replace(/^0+/, "")] = m; });
+    readAll_("staff", 0).forEach(function (s) { if (s.deviceId) byDev[String(s.deviceId).replace(/^0+/, "")] = s; });
+    logs.sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (l) {
+      var pin = String(l.pin).replace(/^0+/, ""), date = String(l.ts).slice(0, 10), time = String(l.ts).slice(11, 16), s = byDev[pin], m = byCode[pin];
+      if (s) { var id = "da-" + s.id + "-" + date, cur = att[id] || (aIdx[id] ? aIdx[id].rec : null);
+        if (!cur) { cur = { id: id, staffId: s.id, date: date, "in": time, by: "device" }; events.push({ col: "staffAtt", rec: cur, old: null }); }
+        else if (time > cur["in"]) cur.out = time;
+        att[id] = cur; return; }
+      if (m) { var vid = "dv-" + m.id + "-" + date; if (vIdx[vid]) return; var v = { id: vid, memberId: m.id, date: date, time: time, by: "device" }; vIdx[vid] = { rec: v }; newV.push(v);
+        if (date === day_(0) && m.end && m.end < date) warn.push(m); return; }
+      unknown[pin] = 1;
+    });
+    if (newV.length) upsertMany_("visits", newV, now);
+    var attRecs = Object.keys(att).map(function (k) { return att[k]; }); if (attRecs.length) upsertMany_("staffAtt", attRecs, now);
+    var unk = (d.unknown || []).concat(Object.keys(unknown)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(-30);
+    kvPut_("device", { key: d.key, seen: now, sn: r.sn || d.sn || "", unknown: unk }, now);
+  } finally { lock.releaseLock(); }
+  warn.forEach(function (m) { try { notify_("🚫 " + m.name + " came in · fee not paid", "Membership ended " + m.end + ". Collect the fee at the desk.", { kind: "nopay", priority: 4, tags: "no_entry" }); } catch (e) {} });
+  try { notifyEvents_({ role: "device", staffId: "device" }, events); } catch (e) {}
+  return { ok: true, visits: newV.length, staff: attRecs.length, unknown: Object.keys(unknown).length };
 }
 
 /* ---------------- auth ---------------- */
@@ -109,7 +142,7 @@ function pull_(u, since) {
   var kv = {};
   KV.forEach(function (k) { var v = kvGet_(k, since); if (v !== null) kv[k] = v; });
   if (kv.settings && !owner) kv.settings = { discountLimit: kv.settings.discountLimit, currency: kv.settings.currency, liveSince: kv.settings.liveSince };
-  if (!owner) delete kv.notify;
+  if (!owner) { delete kv.notify; delete kv.device; }
   return { ok: true, now: now, data: data, kv: kv };
 }
 

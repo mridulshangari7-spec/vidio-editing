@@ -48,7 +48,7 @@ let S = null;
 const nextNo = () => "RG-" + String(S.payments.reduce((m, p) => Math.max(m, +(/^RG-(\d+)$/.exec(p.no) || [0, 0])[1]), 0) + 1).padStart(4, "0");
 /* Online mode: the gym's Google Sheet database (Apps Script). Without it, this is the demo that keeps data in this browser. */
 const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.getItem("rgm_api") || ""; } catch (e) {} return a; })();
-const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores", "enquiries"], SYNC_KV = ["settings", "gym", "offers", "notify"];
+const LIVE = "rgm_live", SNAP = "rgm_snap", SYNC_COLS = ["members", "payments", "visits", "expenses", "salaryPays", "advances", "closings", "applications", "staff", "plans", "audit", "staffAtt", "requests", "songs", "queue", "comps", "scores", "enquiries"], SYNC_KV = ["settings", "gym", "offers", "notify", "device"];
 let snap = { c: {}, kv: {} }, lastPull = 0, busy = false, syncErr = "", pullT = null;
 const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone: "" }, settings: { discountLimit: 500, currency: "₹" }, plans: [], staff: [], members: [], payments: [], visits: [], expenses: [], salaryPays: [], advances: [], closings: [], audit: [], applications: [], offers: [], staffAtt: [], requests: [], songs: [], queue: [], comps: [], scores: [], enquiries: [] });
 async function api(action, body = {}){
@@ -114,6 +114,7 @@ function ix(){ if (IX && IXV === DV && IXS === S) return IX;
   IX = { mem, pl, st, byMem, paid, lastV, live: lv, memo: {} }; IXV = DV; IXS = S; return IX; }
 const memo = (k, fn) => { const m = ix().memo; return k in m ? m[k] : (m[k] = fn()); };
 const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : (ix().st.get(id) || {}).name || "—";
+const newCode = () => { const nums = S.members.map(m => String(m.code || "")).filter(c => /^\d+$/.test(c)).map(Number); return nums.length ? String(Math.max(...nums) + 1) : "RG" + String(101 + S.members.length).padStart(3, "0"); };
 const member = id => ix().mem.get(id) || { name: "Deleted member", phone: "" };
 const plan = id => ix().pl.get(id) || { name: id, price: 0, months: 1 };
 const live = () => ix().live;
@@ -420,7 +421,7 @@ function memberForm(id, pre){
     if (!name) return toast("Enter the name"); if (phone.length !== 10) return toast("Enter a 10-digit phone number");
     if (!(m && m.id) && S.members.some(x => x.phone === phone)) return toast("A member with this phone already exists");
     if (m && m.id) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
-    const code = "RG" + String(101 + S.members.length).padStart(3, "0");
+    const code = newCode();
     const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "P1", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() };
     S.members.push(nm); log("Member added", `${code} ${name}`); save(); el.remove(); collect(nm.id); };
 }
@@ -862,7 +863,7 @@ function formSheet(id){
   $("arj").onclick = () => { const why = prompt("Why are you rejecting this form?"); if (!why) return; Object.assign(a, { status: "rejected", by: U.staffId, note: why }); log("Form rejected", `${a.name} · ${why}`); save(); el.remove(); shell(); };
   $("aok").onclick = () => { let m = ex; const rq = String(a.ref || "").toLowerCase().trim(), rdig = rq.replace(/\D/g, "").slice(-10), refM = rq ? S.members.find(x => (rdig.length === 10 && x.phone === rdig) || x.name.toLowerCase() === rq) : null;
     const info = { name: a.name, dob: a.dob, gender: a.gender, address: a.address, emergency: a.emergency, goal: a.goal, health: a.health, anniv: a.anniv || "", ...(refM ? { ref: refM.id } : {}) };
-    if (m) Object.assign(m, info); else { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), phone: a.phone, joined: TODAY, plan: p.id, start: "", end: "", trainer: null, notes: "Joined by online form", ...info }; S.members.push(m); }
+    if (m) Object.assign(m, info); else { m = { id: uid("m"), code: newCode(), phone: a.phone, joined: TODAY, plan: p.id, start: "", end: "", trainer: null, notes: "Joined by online form", ...info }; S.members.push(m); }
     if (a.pt) m.trainer = a.pt;
     const from = m.end && D(m.end) >= today() ? iso(addD(D(m.end), 1)) : TODAY, mode = $("am").value, made = [];
     const mk = (pp, f) => { const r = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: pp.id, from: f, to: iso(planTo(D(f), pp)), list: pp.price, discount: 0, discReason: "", amount: pp.price, mode, by: U.staffId, note: "Online form" + (a.utr ? " · UTR " + a.utr : ""), shot: a.shot || "", void: false, trainer: pp.pt ? a.pt : undefined, ts: Date.now() }; S.payments.push(r); made.push(r); return r; };
@@ -908,9 +909,10 @@ function staffForm(id){
     <div class="two"><label class="f">Role<select id="sr">${["Manager", "Front desk", "Trainer", "Housekeeping", "Other"].map(r => `<option ${s?.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></label><label class="f">Phone<input id="sph" inputmode="tel" value="${esc(s?.phone || "")}"></label></div>
     <div class="two"><label class="f">Monthly salary (₹)<input id="ss" inputmode="numeric" value="${s?.salary || ""}"></label><label class="f">Pay day (1–28)<input id="spd" inputmode="numeric" value="${s?.payDay || 1}"></label></div>
     <div class="two"><label class="f">PT commission %<input id="spt" inputmode="numeric" value="${s?.ptShare || 0}"><small>Share of personal-training fees</small></label><label class="f">Joined<input id="sj" type="date" value="${s?.joined || TODAY}"></label></div>
+    <div class="two"><label class="f">Shift starts (for late alerts)<input id="ssh" type="time" value="${esc(s?.shiftIn || "")}"></label><label class="f">Face-machine ID<input id="sdv" inputmode="numeric" value="${esc(s?.deviceId || "")}" placeholder="e.g. 9001"><small>The user ID of this person on the eSSL machine</small></label></div>
     ${s ? `<label class="f"><input type="checkbox" id="sa" ${s.active ? "checked" : ""} style="width:auto;height:auto;display:inline;margin-right:8px">Still working here</label>` : ""}
     <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="ssave">Save</button></div>`);
-  $("ssave").onclick = () => { const o = { name: $("sn").value.trim(), role: $("sr").value, phone: $("sph").value.trim(), salary: +$("ss").value || 0, payDay: Math.min(28, Math.max(1, +$("spd").value || 1)), ptShare: +$("spt").value || 0, joined: $("sj").value, active: s ? $("sa").checked : true };
+  $("ssave").onclick = () => { const o = { name: $("sn").value.trim(), role: $("sr").value, phone: $("sph").value.trim(), salary: +$("ss").value || 0, payDay: Math.min(28, Math.max(1, +$("spd").value || 1)), ptShare: +$("spt").value || 0, joined: $("sj").value, active: s ? $("sa").checked : true, shiftIn: $("ssh").value, deviceId: $("sdv").value.trim() };
     if (!o.name || !o.salary) return toast("Name and salary are needed");
     if (s) { log("Staff edited", `${s.name}: salary ${inr(s.salary)} → ${inr(o.salary)}`); Object.assign(s, o); } else { S.staff.push({ id: uid("s"), ...o }); log("Staff added", `${o.name}, ${o.role}, ${inr(o.salary)}`); }
     save(); el.remove(); shell(); };
@@ -1001,6 +1003,7 @@ function settings(){
     <div class="card"><h3>Client form & UPI</h3><label class="f">Gym's UPI ID (for the QR on the client form)<input id="upi" value="${esc(S.gym.upi || "")}" placeholder="e.g. rhinosgym@okaxis"><small>Leave empty until the owner gives the real UPI ID</small></label>
       <label class="f">Client form link<input readonly value="${formLink()}" onclick="this.select()"></label><div class="acts" style="margin-top:10px"><button class="btn sm acc" id="saveU">Save</button><a class="btn sm ghost" href="join.html" target="_blank">Open form</a></div></div></div>
   ${notifyCard()}
+  ${machineCard()}
   <div class="card" style="margin-top:14px"><h3>Data</h3><p style="color:var(--soft);font-size:13.5px">${S.demo ? "You are looking at <b>demo data</b>. When the gym's real records arrive, import them here (members CSV) or we load them for you." : "Real data."}</p>
     <div class="acts" style="margin-top:12px"><button class="btn ghost" id="bk">${ic("down")}Download backup</button>${API ? `<label class="btn ghost">Upload backup to online database<input id="rsLive" type="file" accept=".json" hidden></label>` : `<label class="btn ghost">Restore backup<input id="rs" type="file" accept=".json" hidden></label>`}<button class="btn ghost" id="tpl">${ic("down")}Members CSV template</button><label class="btn ghost">Import members CSV<input id="imp" type="file" accept=".csv" hidden></label>${API ? "" : S.demo ? '<button class="btn bad" id="clr">Start fresh (remove demo data)</button>' : '<button class="btn ghost" id="dem">Load demo data</button>'}</div></div>
   <div class="card" style="margin-top:14px"><h3>Online database <small>${API ? "connected" : "not connected"}</small></h3>
@@ -1019,7 +1022,7 @@ function settings(){
   $("saveO").onclick = () => { S.offers = $("offs").value.split("\n").map(x => x.trim()).filter(Boolean); log("Offers changed", S.offers.length + " offers"); save(); toast("Offers saved"); };
   $("saveU").onclick = () => { S.gym.upi = $("upi").value.trim(); log("UPI ID changed", S.gym.upi || "(removed)"); save(); toast("Saved"); };
   $("bk").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); a.download = `rhinos-backup-${TODAY}.json`; a.click(); log("Backup downloaded", ""); save(); };
-  bindNotify();
+  bindNotify(); bindMachine();
   if ($("conn")) $("conn").onclick = () => { const u = $("apiu").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return toast("Paste the full /exec link");
     localStorage.setItem("rgm_api", u); sessionStorage.clear(); location.reload(); };
   if ($("disc")) $("disc").onclick = () => { if (!confirm("Disconnect this device from the online database?")) return; localStorage.removeItem("rgm_api"); localStorage.removeItem(LIVE); localStorage.removeItem(SNAP); sessionStorage.clear(); location.reload(); };
@@ -1040,7 +1043,7 @@ function importCSV(text){
   let added = 0, pays = 0; rows.slice(1).forEach(r => { const [name, phone, joined, planName, from, to, amt, mode, paidOn] = r; if (!name) return;
     const ph = String(phone || "").replace(/\D/g, "").slice(-10); let m = S.members.find(x => x.phone === ph && ph);
     const p = S.plans.find(x => x.name.toLowerCase() === String(planName || "").toLowerCase()) || S.plans[0];
-    if (!m) { m = { id: uid("m"), code: "RG" + String(101 + S.members.length).padStart(3, "0"), name, phone: ph, gender: "M", joined: joined || TODAY, plan: p.id, start: from || "", end: to || "", trainer: null, notes: "Imported" }; S.members.push(m); added++; }
+    if (!m) { m = { id: uid("m"), code: newCode(), name, phone: ph, gender: "M", joined: joined || TODAY, plan: p.id, start: from || "", end: to || "", trainer: null, notes: "Imported" }; S.members.push(m); added++; }
     if (+amt) { S.payments.push({ id: uid("p"), no: nextNo(), date: paidOn || from || TODAY, memberId: m.id, planId: p.id, from: from || "", to: to || "", list: +amt, discount: 0, discReason: "", amount: +amt, mode: mode || "Cash", by: "owner", note: "Imported", void: false }); pays++;
       if (!m.end || (to && to > m.end)) { m.end = to; m.start = from; m.plan = p.id; } } });
   log("Imported CSV", `${added} members, ${pays} payments`); save(); toast(`Imported ${added} members and ${pays} payments`); shell();
@@ -1303,6 +1306,16 @@ function grow(){
 /* ---------- phone notifications (free ntfy app) ---------- */
 const NOTE_KINDS = [["payment", "💰 Every payment (amount, member, mode, who collected)"], ["cancel", "❌ Cancelled receipts"], ["cash", "🧾 Daily cash count / cash short"], ["expense", "💸 Expenses and salary paid"],
   ["request", "🛠️ Broken machines, complaints, feedback"], ["form", "📝 New client forms"], ["staff", "⏰ Staff coming late"], ["daily", "☀️ 9 AM and 🌙 10 PM daily summary"]];
+/* ---------- eSSL face machine connection ---------- */
+function machineCard(){ const d = S.device || {};
+  return `<div class="card" style="margin-top:14px"><h3>Face / fingerprint machine <small>${d.seen ? "connected" : d.key ? "waiting for the first punch" : "not connected"}</small></h3>
+    ${d.key ? `<div class="mrow"><span>Last punch received</span><b>${d.seen ? new Date(d.seen).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—"}</b></div>
+      ${d.sn ? `<div class="mrow"><span>Machine serial no.</span><b>${esc(d.sn)}</b></div>` : ""}
+      ${(d.unknown || []).length ? `<div class="al warn"><i>?</i><div><b>Machine IDs not found in members or staff</b><span>${d.unknown.map(esc).join(", ")}. Give staff their machine ID in Staff → edit.</span></div></div>` : ""}
+      <p style="color:var(--soft);font-size:13px;margin-top:8px">Members are matched by their member ID (same as on the machine). Staff are matched by the “Face-machine ID” in their staff profile.</p>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Setup key (for Infinity)</summary><code style="user-select:all;font-size:13px;word-break:break-all">${esc(d.key)}</code></details>`
+    : `<p style="color:var(--soft);font-size:13.5px">Connect the eSSL machine so member check-ins and staff in/out times come in by themselves.</p><button class="btn acc sm" id="devOn">Turn on machine connection</button>`}</div>`; }
+function bindMachine(){ if ($("devOn")) $("devOn").onclick = () => { S.device = { key: [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("") }; log("Machine connection turned on", ""); save(); settings(); }; }
 function notifyCard(){ const n = S.notify = S.notify || {}; if (!n.topic) { n.topic = "rhinos-" + Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8); save(); }
   return `<div class="card" style="margin-top:14px"><h3>📲 Phone notifications <small>${n.off ? "off" : "on"}</small></h3>
     <p style="color:var(--soft);font-size:13.5px">Every important thing pops up on the owner's phone instantly, even when this app is closed. Free, no monthly cost.</p>
