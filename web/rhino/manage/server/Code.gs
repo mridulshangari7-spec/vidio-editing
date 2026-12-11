@@ -65,6 +65,7 @@ function handle_(r) {
     case "verifyOwnerPin": return { ok: String(r.pin) === String(kvGet_("settings").ownerPin) };
     case "import": return import_(u, r.data);
     case "fixMachine": if (u.role !== "owner") throw new Error("Owner only"); return fixMachine_();
+    case "tgSetup": if (u.role !== "owner") throw new Error("Owner only"); return tgSetup_(r.bot);
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
   }
   throw new Error("Unknown action");
@@ -100,6 +101,18 @@ function device_(r) {
   warn.forEach(function (m) { try { notify_("🚫 " + m.name + " came in · fee not paid", "Membership ended " + m.end + ". Collect the fee at the desk.", { kind: "nopay", priority: 4, tags: "no_entry" }); } catch (e) {} });
   try { notifyEvents_({ role: "device", staffId: "device" }, events); } catch (e) {}
   return { ok: true, visits: newV.length, staff: attRecs.length, unknown: Object.keys(unknown).length };
+}
+
+/* Telegram setup: the owner (and partner) open the bot and press Start, then this saves their chats. */
+function tgSetup_(bot) {
+  var n = kvGet_("notify") || {}; bot = String(bot || (n.tg && n.tg.bot) || "").trim(); if (!/^\d+:[\w-]+$/.test(bot)) throw new Error("Bad bot token");
+  var j = JSON.parse(UrlFetchApp.fetch("https://api.telegram.org/bot" + bot + "/getUpdates", { muteHttpExceptions: true }).getContentText());
+  if (!j.ok) throw new Error("Telegram: " + (j.description || "error"));
+  var chats = (n.tg && n.tg.bot === bot && n.tg.chats) || [], names = {};
+  (j.result || []).forEach(function (u) { var m = u.message || u.my_chat_member || {}, c = m.chat; if (c && c.type === "private") { if (chats.indexOf(c.id) < 0) chats.push(c.id); names[c.id] = ((c.first_name || "") + " " + (c.last_name || "")).trim(); } });
+  n.tg = { bot: bot, chats: chats }; kvPut_("notify", n, Date.now());
+  var res = chats.length ? notify_("✅ Rhino's Gym alerts are ON in Telegram", "You will get every payment, cancelled receipt, unpaid entry, cash count and the daily summary here.") : null;
+  return { ok: true, chats: chats.length, names: Object.keys(names).map(function (k) { return names[k]; }), test: res };
 }
 
 /* Staff punches that were saved as member check-ins (before the staff got their machine ID)
@@ -212,17 +225,23 @@ function push_(u, ops, kv) {
    Every important event pops up on the phone instantly, even when the gym app is closed. */
 function inr_(n) { n = Math.round(+n || 0); var s = String(Math.abs(n)), last = s.slice(-3), rest = s.slice(0, -3); if (rest) last = "," + last; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ","); return (n < 0 ? "-" : "") + "₹" + rest + last; }
 function notify_(title, body, opts) {
-  var n = kvGet_("notify"); if (!n || !n.topic || n.off) return { skipped: true }; opts = opts || {};
+  var n = kvGet_("notify"); if (!n || n.off || (!n.topic && !(n.tg && n.tg.bot))) return { skipped: true }; opts = opts || {};
   if (opts.kind && n.mute && n.mute[opts.kind]) return { skipped: true };
   var out = {};
-  var auth = n.token ? { Authorization: "Bearer " + n.token } : {};
-  try { var r = UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true, headers: auth,
-      payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
-    out.json = r.getResponseCode(); out.jsonBody = r.getContentText().slice(0, 200); } catch (e) { out.json = "ERR " + e; }
-  if (out.json !== 200) {   // backup: plain-text publish
-    try { var r2 = UrlFetchApp.fetch("https://ntfy.sh/" + encodeURIComponent(n.topic), { method: "post", payload: title + "\n" + body, muteHttpExceptions: true,
-        headers: Object.assign({ "X-Priority": String(opts.priority || 3) }, auth) });
-      out.plain = r2.getResponseCode(); out.plainBody = r2.getContentText().slice(0, 200); } catch (e) { out.plain = "ERR " + e; } }
+  if (n.tg && n.tg.bot && (n.tg.chats || []).length) {   // Telegram: free and reliable from Google servers
+    out.tg = n.tg.chats.map(function (c) { try { return UrlFetchApp.fetch("https://api.telegram.org/bot" + n.tg.bot + "/sendMessage", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ chat_id: c, text: title + "\n" + body, disable_notification: (opts.priority || 3) < 3 }) }).getResponseCode(); } catch (e) { return "ERR " + e; } });
+  }
+  if (n.topic) {   // ntfy (may hit the shared daily limit on Google servers)
+    var auth = n.token ? { Authorization: "Bearer " + n.token } : {};
+    try { var r = UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true, headers: auth,
+        payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
+      out.json = r.getResponseCode(); out.jsonBody = r.getContentText().slice(0, 200); } catch (e) { out.json = "ERR " + e; }
+    if (out.json !== 200) {
+      try { var r2 = UrlFetchApp.fetch("https://ntfy.sh/" + encodeURIComponent(n.topic), { method: "post", payload: title + "\n" + body, muteHttpExceptions: true,
+          headers: Object.assign({ "X-Priority": String(opts.priority || 3) }, auth) });
+        out.plain = r2.getResponseCode(); out.plainBody = r2.getContentText().slice(0, 200); } catch (e) { out.plain = "ERR " + e; } }
+  }
   CacheService.getScriptCache().put("ntfy_last", JSON.stringify(out), 21600);
   return out;
 }
