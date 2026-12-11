@@ -64,6 +64,7 @@ function handle_(r) {
     case "notifyTest": if (u.role !== "owner") throw new Error("Owner only"); return { ok: true, result: notify_("✅ Rhino's Gym notifications are ON", "You will get a pop-up for every payment, cancelled receipt, cash count, expense, form and complaint.", { priority: 4, tags: "tada" }) };
     case "verifyOwnerPin": return { ok: String(r.pin) === String(kvGet_("settings").ownerPin) };
     case "import": return import_(u, r.data);
+    case "fixMachine": if (u.role !== "owner") throw new Error("Owner only"); return fixMachine_();
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
   }
   throw new Error("Unknown action");
@@ -99,6 +100,25 @@ function device_(r) {
   warn.forEach(function (m) { try { notify_("🚫 " + m.name + " came in · fee not paid", "Membership ended " + m.end + ". Collect the fee at the desk.", { kind: "nopay", priority: 4, tags: "no_entry" }); } catch (e) {} });
   try { notifyEvents_({ role: "device", staffId: "device" }, events); } catch (e) {}
   return { ok: true, visits: newV.length, staff: attRecs.length, unknown: Object.keys(unknown).length };
+}
+
+/* Staff punches that were saved as member check-ins (before the staff got their machine ID)
+   are moved to staff attendance. Run once from the app after filling the staff machine IDs. */
+function fixMachine_() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var now = Date.now(), byDev = {}, memCode = {}, moved = 0, att = {};
+    readAll_("staff", 0).forEach(function (s) { if (s.deviceId) byDev[String(s.deviceId).replace(/^0+/, "")] = s; });
+    readAll_("members", 0).forEach(function (m) { memCode[m.id] = String(m.code || "").replace(/^0+/, ""); });
+    var vs = sheet_("visits"), vIdx = indexOf_("visits"), aIdx = indexOf_("staffAtt"), rows = [];
+    Object.keys(vIdx).forEach(function (id) { if (id.indexOf("dv-") !== 0) return; var v = vIdx[id].rec, s = byDev[memCode[v.memberId]]; if (!s) return;
+      var aid = "da-" + s.id + "-" + v.date, cur = att[aid] || (aIdx[aid] ? aIdx[aid].rec : null);
+      if (!cur) cur = { id: aid, staffId: s.id, date: v.date, "in": v.time, by: "device" }; else if (v.time < cur["in"]) { cur.out = cur.out || cur["in"]; cur["in"] = v.time; } else if (v.time > cur["in"]) cur.out = v.time;
+      att[aid] = cur; rows.push(vIdx[id].row); moved++; });
+    var recs = Object.keys(att).map(function (k) { return att[k]; }); if (recs.length) upsertMany_("staffAtt", recs, now);
+    rows.sort(function (a, b) { return b - a; }).forEach(function (r) { vs.deleteRow(r); });
+    return { ok: true, moved: moved, staffDays: recs.length };
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------------- auth ---------------- */
@@ -195,12 +215,13 @@ function notify_(title, body, opts) {
   var n = kvGet_("notify"); if (!n || !n.topic || n.off) return { skipped: true }; opts = opts || {};
   if (opts.kind && n.mute && n.mute[opts.kind]) return { skipped: true };
   var out = {};
-  try { var r = UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true,
+  var auth = n.token ? { Authorization: "Bearer " + n.token } : {};
+  try { var r = UrlFetchApp.fetch("https://ntfy.sh/", { method: "post", contentType: "application/json", muteHttpExceptions: true, followRedirects: true, headers: auth,
       payload: JSON.stringify({ topic: n.topic, title: title, message: body, priority: opts.priority || 3, tags: opts.tags ? String(opts.tags).split(",") : [] }) });
     out.json = r.getResponseCode(); out.jsonBody = r.getContentText().slice(0, 200); } catch (e) { out.json = "ERR " + e; }
   if (out.json !== 200) {   // backup: plain-text publish
     try { var r2 = UrlFetchApp.fetch("https://ntfy.sh/" + encodeURIComponent(n.topic), { method: "post", payload: title + "\n" + body, muteHttpExceptions: true,
-        headers: { "X-Priority": String(opts.priority || 3) } });
+        headers: Object.assign({ "X-Priority": String(opts.priority || 3) }, auth) });
       out.plain = r2.getResponseCode(); out.plainBody = r2.getContentText().slice(0, 200); } catch (e) { out.plain = "ERR " + e; } }
   CacheService.getScriptCache().put("ntfy_last", JSON.stringify(out), 21600);
   return out;
