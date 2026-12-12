@@ -1,0 +1,17 @@
+[
+{"id":"s00","hi":"नमस्ते! ये है इन्फिनिटी टेक्नोलॉजीज़। हम दुकानों का हर काम, ग्राहक के फ़ोन पर ले आते हैं। बस एक टैप, और काम हो गया।","cap":"Dukaan ka har kaam, customer ke phone pe. Ek tap, kaam ho gaya."},
+{"id":"s01","hi":"ग्राहक अपना फ़ोन कार्ड के पास लाता है, और पेज अपने आप खुल जाता है। कोई ऐप नहीं चाहिए। और जिनके फ़ोन में टैप नहीं चलता, वो क्यूआर स्कैन कर लेते हैं।","cap":"Phone card ke paas lao, page khul jaata hai. Koi app nahi. QR bhi chalta hai."},
+{"id":"s02","hi":"एक कार्ड पर तीन काम तक। ए फ़ोर स्टैंड पर चार काम तक। और ऑल इन वन कार्ड पर, सब कुछ एक ही पेज पर। लिंक हम बाद में कभी भी बदल सकते हैं।","cap":"Card: 3 kaam · Stand: 4 kaam · All-in-one: sab ek page pe. Link kabhi bhi badlo."},
+{"id":"s03","hi":"पहली सर्विस: गूगल रिव्यू। ग्राहक टैप करता है, स्टार देता है, और रिव्यू सीधा गूगल पर। अगर ग्राहक नाराज़ है, तो वो पहले मालिक को बता सकता है।","cap":"Google review: tap, stars, seedha Google pe. Naaraz customer pehle owner ko batata hai."},
+{"id":"s04","hi":"दूसरी: इंस्टाग्राम। एक टैप में फ़ॉलो। जैसे एल्गिन के सारे पेज, एक ही जगह।","cap":"Instagram: ek tap mein follow. Elgin ke saare pages ek jagah."},
+{"id":"s05","hi":"तीसरी: डिजिटल मेन्यू और लाइव ऑर्डर। ग्राहक टेबल से ऑर्डर करता है। ऑर्डर सीधा किचन की स्क्रीन पर जाता है, और ग्राहक को स्टेटस भी दिखता है।","cap":"Menu + live order: table se order, seedha kitchen, status customer ko."},
+{"id":"s06","hi":"चौथी: वाई फ़ाई। स्कैन करो, और फ़ोन कनेक्ट। स्टाफ़ से बार बार पासवर्ड पूछना बंद।","cap":"Wi-Fi: scan karo, connect. Password poochhna band."},
+{"id":"s07","hi":"ग्राहक इंतज़ार करते हुए गेम खेलता है, और इनाम जीतता है। और लॉयल्टी कार्ड से, छह चाय पर एक फ़्री। ग्राहक बार बार आता है।","cap":"Games + loyalty card: customer khelta hai, jeetta hai, baar baar aata hai."},
+{"id":"s08","hi":"होटल में, कमरे का मेन्यू फ़ोल्डर हटाओ। गेस्ट फ़ोन से खाना, तौलिया, कैब और स्पा, सब मँगवा सकता है।","cap":"Hotel: room service, housekeeping, cab, spa. Sab phone se."},
+{"id":"s09","hi":"सैलून में, ग्राहक ख़ुद अपॉइंटमेंट बुक करता है। सर्विस चुनो, टाइम चुनो, और व्हाट्सऐप पर कन्फ़र्मेशन।","cap":"Salon: customer khud appointment book kare. WhatsApp pe confirmation."},
+{"id":"s10","hi":"जिम के लिए पूरा सॉफ़्टवेयर। हर फीस का मैसेज, मालिक के फ़ोन पर। रसीद कोई बदल नहीं सकता। ये राइनो जिम में चल रहा है।","cap":"Gym software: har fees ka message owner ke phone pe. Rhino's Gym mein live."},
+{"id":"s11","hi":"और बिजनेस की अपनी वेबसाइट, जो फ़ोन पर सुंदर चलती है, और गूगल पर दिखती है।","cap":"Website: phone pe sundar, Google pe dikhti hai."},
+{"id":"s12","hi":"ये सब जिम, रेस्टोरेंट, कैफ़े, होटल, सैलून, क्लिनिक, शोरूम, स्कूल, और हर दुकान में लग सकता है।","cap":"Gym, restaurant, café, hotel, salon, clinic, showroom, school: har jagah."},
+{"id":"s13","train":true,"hi":"दुकान पर जाकर, पहले मालिक से मिलो। उनकी दिक्कत पूछो। फिर सैंपल कार्ड, उनके अपने फ़ोन पर टैप करवाओ। रेट ख़ुद मत बताना। बोलो: मालिक आपको आज ही रेट भेजेंगे।","cap":"Owner se milo · dikkat poochho · unke phone pe demo · rate khud mat batao."},
+{"id":"s14","hi":"सारी सर्विसेज़ और डेमो, एक ही पेज पर। आज ही व्हाट्सऐप कीजिए: नौ आठ एक पाँच आठ, शून्य तीन सात तीन छह।","cap":"Saari services aur demo ek page pe. WhatsApp: 98158 03736"}
+]

@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8"><title>stage</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Lora:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{width:1080px;height:1920px;overflow:hidden;background:#0b0a08}body{position:relative;width:540px;height:960px;overflow:hidden;transform:scale(2);transform-origin:0 0;background:#0b0a08;font-family:"Inter Tight",sans-serif;color:#fff}
+#bg{position:absolute;inset:0;background:radial-gradient(70% 40% at 85% 5%,#4a3713 0%,transparent 60%),radial-gradient(60% 35% at 5% 75%,#2a2010 0%,transparent 60%),linear-gradient(170deg,#18150f,#0b0a08)}
+.blob{position:absolute;width:380px;height:380px;border-radius:50%;filter:blur(60px);opacity:.35;animation:drift 16s ease-in-out infinite alternate}
+.b1{background:#b8862f;left:-140px;top:420px}.b2{background:#7a3a17;right:-160px;top:-60px;animation-delay:-6s}
+@keyframes drift{to{transform:translate(60px,-80px) scale(1.15)}}
+#top{position:absolute;left:28px;right:28px;top:30px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+.brand{display:flex;gap:8px;align-items:center;font-size:11px;letter-spacing:.28em;color:#e9d6a6;font-weight:600}.brand svg{width:30px}
+#chip{font-size:12px;font-weight:700;background:#f0cf86;color:#1a1408;padding:6px 13px;border-radius:99px;opacity:0;transform:translateY(-8px);transition:.5s}
+#chip.on{opacity:1;transform:none}
+#title{position:absolute;left:28px;right:28px;top:78px;font:800 36px/1.08 "Inter Tight";letter-spacing:-.01em;z-index:5;min-height:80px}
+#title span{display:inline-block;opacity:0;transform:translateY(24px);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+#title span.on{opacity:1;transform:none}#title em{font:italic 500 38px Lora,serif;color:#f0cf86}
+#phone{position:absolute;left:50%;top:190px;width:290px;height:612px;margin-left:-145px;border-radius:42px;background:#050505;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1.5px rgba(255,255,255,.14);z-index:3;transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .6s}
+#phone.off{transform:translateY(80px) scale(.9);opacity:0}
+#scr{width:270px;height:592px;border-radius:33px;overflow:hidden;position:relative;background:#111}
+#fr{width:390px;height:855px;border:0;transform:scale(.6923);transform-origin:0 0;background:#111}
+#notch{position:absolute;left:50%;top:14px;width:84px;height:22px;margin-left:-42px;border-radius:12px;background:#050505;z-index:4}
+#finger{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:20;opacity:0;transition:left .7s cubic-bezier(.3,.7,.2,1),top .7s cubic-bezier(.3,.7,.2,1),opacity .3s,transform .15s}
+#finger.on{opacity:1}#finger.dn{transform:scale(.78)}
+.rip{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #f0cf86;z-index:19;animation:rp .6s ease-out forwards;pointer-events:none}
+@keyframes rp{from{transform:scale(.5);opacity:1}to{transform:scale(2.2);opacity:0}}
+#cap{position:absolute;left:22px;right:22px;bottom:26px;background:rgba(255,255,255,.96);color:#15130f;border-radius:20px;padding:15px 18px;font:700 19px/1.32 "Inter Tight";z-index:6;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;transform:translateY(20px);transition:.5s}
+#cap.on{opacity:1;transform:none}#cap span{opacity:.18;transition:opacity .25s}#cap span.on{opacity:1}
+.full{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .6s;pointer-events:none}
+.full.on{opacity:1}
+/* intro */
+#intro svg{width:200px}#intro path{stroke-dasharray:260;stroke-dashoffset:260}#intro.on path{animation:draw 2.2s .3s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#intro h2{font:800 46px/1 "Inter Tight";margin-top:24px;opacity:0;transform:translateY(16px)}#intro.on h2{animation:up .8s 1.6s forwards}
+#intro p{font:italic 500 30px Lora,serif;color:#f0cf86;margin-top:10px;opacity:0}#intro.on p{animation:up .8s 2.4s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+/* tap scene */
+#tapsc .card{position:absolute;left:70px;top:430px;width:250px;height:158px;border-radius:14px;background:url(../demo/../stand-card.png) center/cover,#1f2d3a;box-shadow:0 20px 50px rgba(0,0,0,.6);transform:rotate(-8deg)}
+#tapsc .ph2{position:absolute;left:290px;top:230px;width:150px;height:300px;border-radius:24px;background:#050505;border:2px solid #333;transition:transform 1.4s cubic-bezier(.5,0,.2,1)}
+#tapsc.go .ph2{transform:translate(-120px,150px) rotate(-12deg)}
+#tapsc .ph2 i{position:absolute;inset:8px;border-radius:18px;background:linear-gradient(160deg,#1d6f86,#0b1820);opacity:0;transition:opacity .4s 1.5s}
+#tapsc.go .ph2 i{opacity:1}
+#tapsc .wave{position:absolute;left:170px;top:480px;width:60px;height:60px;border-radius:50%;border:3px solid #f0cf86;opacity:0}
+#tapsc.go .wave{animation:wv 1.2s 1.2s ease-out 3}
+@keyframes wv{from{transform:scale(.3);opacity:1}to{transform:scale(3);opacity:0}}
+#tapsc .qr{position:absolute;left:330px;top:640px;width:120px;padding:8px;background:#fff;border-radius:12px;opacity:0;transform:scale(.8);transition:.6s 3.4s}
+#tapsc.go .qr{opacity:1;transform:none}#tapsc .qr b{display:block;color:#111;font-size:11px;text-align:center;margin-top:4px}
+/* formats */
+#fmts{gap:14px;padding-top:40px}
+#fmts .f{width:440px;display:flex;align-items:center;gap:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:16px;opacity:0;transform:translateX(-40px)}
+#fmts.on .f{animation:up .7s forwards}#fmts.on .f:nth-child(2){animation-delay:2.6s}#fmts.on .f:nth-child(3){animation-delay:5s}
+#fmts img{width:150px;max-height:118px;object-fit:cover;object-position:top;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}#fmts .f div b{display:block;font-size:24px}#fmts .f div span{color:#d8cfbe;font-size:15px}
+#fmts .f div span.big{display:block;font:800 40px/1 "Inter Tight";color:#f0cf86}
+/* where */
+#where{padding:0 26px;flex-direction:row;flex-wrap:wrap;gap:10px;align-content:center}
+#where span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:11px 16px;font-size:18px;font-weight:600;opacity:0;transform:scale(.6)}
+#where.on span{animation:pop .5s forwards}
+@keyframes pop{60%{transform:scale(1.08)}to{opacity:1;transform:none}}
+/* steps */
+#steps{gap:12px;padding:0 30px}
+#steps div{width:100%;display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:15px 16px;font-size:19px;font-weight:700;opacity:0;transform:translateX(40px)}
+#steps div i{font-style:normal;width:40px;height:40px;border-radius:50%;background:#f0cf86;color:#1a1408;display:grid;place-items:center;flex:none}
+#steps.on div{animation:up .6s forwards}#steps div.warn{background:rgba(220,80,60,.18);border-color:rgba(220,80,60,.5)}
+/* outro */
+#outro .qrb{background:#fff;border-radius:24px;padding:16px;width:220px;opacity:0;transform:scale(.8)}#outro.on .qrb{animation:up .8s .4s forwards}
+#outro .qrb svg{width:100%}#outro .u{color:#d8cfbe;font-size:15px;margin-top:12px;opacity:0}#outro.on .u{animation:up .6s 1s forwards}
+#outro .num{font:800 50px/1 "Inter Tight";margin-top:22px;letter-spacing:.02em;opacity:0}#outro.on .num{animation:up .7s 1.6s forwards}
+#outro .wa{margin-top:16px;background:#25d366;color:#06240f;font-weight:800;border-radius:99px;padding:12px 22px;font-size:18px;opacity:0}#outro.on .wa{animation:up .6s 2.2s forwards}
+</style></head><body>
+<div id="bg"><i class="blob b1"></i><i class="blob b2"></i></div>
+<div id="top"><div class="brand"><svg viewBox="0 0 64 64"><path d="M20 22c-6 0-10 4.5-10 10s4 10 10 10c8 0 16-20 24-20 6 0 10 4.5 10 10s-4 10-10 10c-8 0-16-20-24-20z" fill="none" stroke="#f0cf86" stroke-width="5"/></svg>INFINITY</div><div id="chip"></div></div>
+<div id="title"></div>
+<div id="phone" class="off"><div id="scr"><i id="notch"></i><iframe id="fr"></iframe></div></div>
+<div id="intro" class="full"><svg viewBox="0 0 64 64"><path d="M20 22c-6 0-10 4.5-10 10s4 10 10 10c8 0 16-20 24-20 6 0 10 4.5 10 10s-4 10-10 10c-8 0-16-20-24-20z" fill="none" stroke="#f0cf86" stroke-width="3.5"/></svg><h2>Infinity Technologies</h2><p>Ek tap. Sab kaam.</p></div>
+<div id="tapsc" class="full"><div class="card" style="background:url(../../../tmp/x.png)"></div><div class="ph2"><i></i></div><div class="wave"></div><div class="qr"><div id="qr1"></div><b>QR bhi chalta hai</b></div></div>
+<div id="fmts" class="full"><div class="f"><img id="imgCard"><div><span class="big">3</span><b>NFC card</b><span>Aage tap + QR, peeche QR</span></div></div><div class="f"><img id="imgStand" style="width:110px"><div><span class="big">4</span><b>A4 stand</b><span>Counter pe 4 kaam</span></div></div><div class="f"><img id="imgAio" style="width:110px"><div><span class="big">∞</span><b>All-in-one</b><span>Sab kuch ek page pe</span></div></div></div>
+<div id="where" class="full"></div>
+<div id="steps" class="full"></div>
+<div id="outro" class="full"><div class="qrb" id="qr2"></div><div class="u">growwithinfinity.github.io/services</div><div class="num">98158 03736</div><div class="wa">WhatsApp karo</div></div>
+<div id="cap"></div><div id="finger"></div>
+<script src="../demo/qrcode.js"></script>
+<script>
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const P=new URLSearchParams(location.search), DUR=JSON.parse(P.get("dur")||"{}"), CAP=JSON.parse(decodeURIComponent(P.get("cap")||"{}")), TRAIN=P.get("train")==="1";
+const IMG=JSON.parse(decodeURIComponent(P.get("img")||"{}"));
+$("imgCard").src=IMG.card;$("imgStand").src=IMG.stand;$("imgAio").src=IMG.aio;document.querySelector("#tapsc .card").style.background=`url(${IMG.card}) center/cover`;
+const q=(t,el,c)=>{const x=qrcode(0,"M");x.addData(t);x.make();$(el).innerHTML=x.createSvgTag({cellSize:c||4,margin:1,scalable:true});};
+q("https://growwithinfinity.github.io/demo/rhinos/","qr1");q("https://growwithinfinity.github.io/services/","qr2");
+function title(html,chip){const t=$("title");const parts=[];html.replace(/<em>(.*?)<\/em>|([^<]+)/g,(m,e,p)=>{(e||p).split(" ").filter(Boolean).forEach(w=>parts.push(e?`<em>${w}</em>`:w));});
+  t.innerHTML=parts.map(w=>`<span>${w}</span>`).join(" ");[...t.children].forEach((s,i)=>setTimeout(()=>s.classList.add("on"),120+i*90));
+  $("chip").textContent=chip||"";$("chip").classList.toggle("on",!!chip);}
+function caption(id){const c=$("cap"),txt=CAP[id]||"";c.innerHTML=txt.split(" ").map(w=>`<span>${w}</span>`).join(" ");c.classList.add("on");const sp=[...c.children],d=(DUR[id]||5)*1000;
+  sp.forEach((s,i)=>setTimeout(()=>s.classList.add("on"),300+i*(d*.92/sp.length)));}
+function full(id){document.querySelectorAll(".full").forEach(f=>f.classList.toggle("on",f.id===id));}
+async function phone(url,wait=1800){const f=$("fr");$("phone").classList.remove("off");await new Promise(r=>{f.onload=r;f.src=url;});await sleep(wait);}
+const fd=()=>$("fr").contentDocument;
+async function tap(sel,{click=true,pause=350}={}){const el=typeof sel==="string"?fd().querySelector(sel):sel;if(!el)return console.log("MISS "+sel);
+  el.scrollIntoView({block:"nearest",behavior:"smooth"});await sleep(450);const r=el.getBoundingClientRect(),ph=$("scr").getBoundingClientRect(),s=.6923;
+  const x=ph.left/2+(r.left+r.width/2)*s,y=ph.top/2+(r.top+r.height/2)*s,f=$("finger");f.style.left=x+"px";f.style.top=y+"px";f.classList.add("on");await sleep(750);
+  f.classList.add("dn");const rp=document.createElement("i");rp.className="rip";rp.style.left=x+"px";rp.style.top=y+"px";document.body.appendChild(rp);setTimeout(()=>rp.remove(),700);
+  await sleep(140);f.classList.remove("dn");if(click)el.click();await sleep(pause);}
+const fingerOff=()=>$("finger").classList.remove("on");
+async function type(sel,text){const el=fd().querySelector(sel);await tap(el,{pause:100});for(const ch of text){el.value+=ch;await sleep(85);}}
+async function scrollFr(y,ms=1200){const w=$("fr").contentWindow;w.scrollTo({top:y,behavior:"smooth"});await sleep(ms);}
+async function scrollPane(y){const p=fd().querySelector("#pane");if(p){p.scrollTo({top:y,behavior:"smooth"});await sleep(900);}}
+const closeSheet=()=>{const x=fd().querySelector("#sh.on .x");x&&x.click();};
+const S={
+ async s00(){full("intro");$("phone").classList.add("off");title("","");await sleep(1000)},
+ async s01(){full("tapsc");title("Tap karo. <em>Khul gaya.</em>","Kaise chalta hai");await sleep(300);$("tapsc").classList.add("go");await sleep(5000)},
+ async s02(){full("fmts");title("Card, stand ya <em>all-in-one</em>","Formats");await sleep(1000)},
+ async s03(){full("");title("Google <em>review</em>","Service 1");await phone("../demo/rhinos/");await tap('[data-s="1"]',{pause:700});await tap('#st button:nth-child(5)',{pause:900});await tap('#g',{click:false,pause:600});fingerOff()},
+ async s04(){title("Instagram <em>follow</em>","Service 2");await phone("../demo/grain/");await tap('[data-s="2"]',{pause:900});await tap('.igr .btn',{click:false,pause:600});fingerOff()},
+ async s05(){title("Menu + <em>live order</em>","Service 3");closeSheet();await sleep(300);await tap('[data-s="0"]',{pause:700});
+   const adds=()=>fd().querySelectorAll('#pane .q .add');await tap(adds()[1],{pause:400});await tap(adds()[2],{pause:400});await tap(fd().querySelector('#pane [data-m="1"]:not(.add)'),{pause:400});await tap('#go',{pause:300});fingerOff();await sleep(4200)},
+ async s06(){title("One-tap <em>Wi-Fi</em>","Service 4");await phone("../demo/chai-sutta-bar/");await tap('[data-s="1"]',{pause:600});await tap('#cp',{pause:500});fingerOff()},
+ async s07(){title("Games + <em>loyalty</em>","Customer wapas aaye");closeSheet();await sleep(300);await tap('[data-s="2"]',{pause:500});await tap('#sp',{pause:4300});closeSheet();await sleep(300);
+   await tap('[data-s="3"]',{pause:500});const rs=fd().querySelector('#rs');rs&&rs.click();for(let i=0;i<3;i++)await tap('#ad',{pause:250});fingerOff()},
+ async s08(){title("Hotel <em>room card</em>","Hotel");await phone("../demo/svaasa/?room=104");await tap('[data-s="1"]',{pause:500});await tap('.chips button:nth-child(1)',{pause:250});await tap('.chips button:nth-child(3)',{pause:250});await tap('#rq',{pause:400});
+   await tap('[data-s="3"]',{pause:900});fingerOff()},
+ async s09(){title("Salon <em>booking</em>","Salon");await phone("../demo/bridal-villa/");await tap('[data-s="0"]',{pause:500});await type('#bn',"Simran");await tap('#bk',{pause:400});fingerOff()},
+ async s10(){title("Gym <em>software</em>","Business software");$("phone").classList.remove("off");const f=$("fr");
+   await new Promise(r=>{f.onload=r;f.src="../rhino/demo/";});const w=f.contentWindow;try{w.localStorage.clear();w.localStorage.setItem("rgm_theme","day");w.localStorage.setItem("rgm_easy2","1");}catch(e){}
+   await new Promise(r=>{f.onload=r;w.location.reload();});await sleep(1200);const pin=fd().querySelector("#pin");if(pin){await tap(pin,{pause:100});pin.value="0000";pin.dispatchEvent(new Event("input",{bubbles:true}));await tap("#go",{pause:2600});}
+   fingerOff();await sleep(1500)},
+ async s11(){title("Apni <em>website</em>","Website");await phone("../rhino/",2500);await scrollFr(900,2200)},
+ async s12(){full("where");$("phone").classList.add("off");title("Kahan kahan <em>lagta hai</em>","Har business");
+   $("where").innerHTML=["🏋️ Gym","🍽️ Restaurant","☕ Café","🏨 Hotel","💇 Salon","🩺 Clinic","👗 Showroom","💍 Jewellery","🍬 Sweet shop","🎓 School","🏠 Real estate","🚗 Car showroom","⛽ Petrol pump","🎉 Banquet hall","🧘 Yoga studio","🏢 Office"].map((t,i)=>`<span style="animation-delay:${i*.28}s">${t}</span>`).join("");await sleep(500)},
+ async s13(){full("steps");$("phone").classList.add("off");title("Dukaan pe <em>kaise bolna</em>","Sales team");
+   $("steps").innerHTML=[["1","Owner se milo"],["2","Dikkat poochho"],["3","Unke phone pe demo tap karwao"],["4","Rhino's / Elgin ka kaam dikhao"],["!","Rate khud mat batao","warn"]].map((s,i)=>`<div class="${s[2]||""}" style="animation-delay:${i*1.7}s"><i>${s[0]}</i>${s[1]}</div>`).join("");await sleep(500)},
+ async s14(){full("outro");$("phone").classList.add("off");title("Saari services, <em>ek page</em>","Demo dekho")}
+};
+(async()=>{await sleep(800);const order=Object.keys(S).filter(k=>TRAIN||k!=="s13");
+ for(const k of order){const t0=performance.now();console.log("SCENE "+k+" "+Date.now());caption(k);await S[k]();
+   const need=(DUR[k]||5)*1000+900,el=performance.now()-t0;if(el<need)await sleep(need-el);$("cap").classList.remove("on");await sleep(350);}
+ console.log("END "+Date.now());})();
+</script></body></html>
