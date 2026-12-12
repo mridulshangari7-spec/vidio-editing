@@ -61,8 +61,8 @@ GYM.plans = [
   { name: "3-day trial", price: 600, per: "3 days", perks: ["Try the full gym for 3 days"] },
   { name: "10 days", tag: "Travellers", price: 2100, per: "10 days", perks: ["Full gym access while you're in Amritsar"] },
   { name: "1 month", price: 5100, per: "1 month", perks: ["₹150 Nutrition Treat café credit", "Upgrade to 3 months: pay ₹3,000 more within 15 days"] },
-  { name: "3 months", tag: "Popular", price: 9200, per: "3 months", perks: ["1 free personal training session", "Rhino's shaker", "1 week freeze"] },
-  { name: "6 months", price: 11400, per: "6 months", perks: ["Nutrition Treat café credits", "15 days freeze"] },
+  { name: "3 months", tag: "Popular", price: 9200, per: "3 months", perks: ["2–3 days free personal training", "Rhino's shaker", "1 week freeze"] },
+  { name: "6 months", price: 11400, per: "6 months", perks: ["₹150/month Nutrition Treat café credit (₹900 total)", "15 days freeze"] },
   { name: "6 months · group", tag: "3+ friends", price: 9300, per: "6 months, per person", perks: ["Join together with 2 or more friends", "Price is per person"] },
   { name: "1 year", tag: "Best value", price: 17500, per: "12 months + 1 month free", perks: ["1 month extra", "Goodie set + gym bag", "1 month freeze"] }
 ];
