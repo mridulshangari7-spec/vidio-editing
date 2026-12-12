@@ -12,6 +12,10 @@ window.toast=m=>{ const t=$("toast"); t.textContent=m; t.classList.add("on"); cl
 /* ---------- owner switches: remove whatever is turned off ---------- */
 const FEAT=GYM.features||{};
 $$("[data-f]").forEach(el=>{ if(FEAT[el.dataset.f]===false) el.remove(); });
+/* membership plans */
+(()=>{ const g=$("plansGrid"); if(!g||!GYM.plans) return; const inr=n=>"₹"+Number(n).toLocaleString("en-IN"), esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  g.innerHTML=GYM.plans.map(p=>`<div class="plan${p.tag==="Popular"||p.tag==="Best value"?" hot":""}">${p.tag?`<span class="ptag">${esc(p.tag)}</span>`:""}<p class="pn">${esc(p.name)}</p><p class="pp">${inr(p.price)}</p><p class="pd">${esc(p.per)}</p><ul>${(p.perks||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><a class="pill pill--menu pj" target="_blank" rel="noopener" href="${wa(`Hi Rhino's Gym! I want to join the ${p.name} plan (${inr(p.price)}).`)}">Join on WhatsApp</a></div>`).join("");
+  const c=GYM.comeback, cb=$("comeback"); if(c&&cb) cb.innerHTML=`<div><span class="ptag">${esc(c.name)}</span><p class="cbt">${esc(c.text)}</p></div><div class="cbr"><p class="pp">${inr(c.price)}</p><p class="pd">${esc(c.per)}</p><a class="pill pill--start" target="_blank" rel="noopener" href="${wa(`Hi Rhino's Gym! Tell me about The Comeback Deal (${inr(c.price)}).`)}">I'm in</a></div>`; })();
 
 /* ---------- real details ---------- */
 const phonePretty=GYM.phone.replace(/^\+91(\d{5})(\d{5})$/,"+91 $1 $2");

@@ -15,7 +15,7 @@ const API = (() => { let a = window.RGM_API || ""; try { a = a || localStorage.g
 const call = (action, body) => fetch(API, { method: "POST", body: JSON.stringify({ action, ...body }) }).then(r => r.json());
 let S; const today = new Date(); today.setHours(0, 0, 0, 0);
 let plans, PT, trainers, shot = "", ex = null;
-function init(){ plans = S.plans.filter(p => !p.pt && p.active !== false); PT = S.plans.find(p => p.pt && p.active !== false); trainers = S.staff.filter(s => s.active !== false && s.role === "Trainer"); render(); }
+function init(){ plans = S.plans.filter(p => !p.pt && !p.upgrade && p.active !== false); PT = S.plans.find(p => p.pt && p.active !== false); trainers = S.staff.filter(s => s.active !== false && s.role === "Trainer"); render(); }
 
 function render(){
   $("j").innerHTML = `<div class="jh"><img src="../img/logo.png" alt=""><div><b>Rhino's Gym</b><span>Membership form${S.demo ? ' · <span class="demo-tag">DEMO</span>' : ""}</span></div></div>
@@ -29,7 +29,7 @@ function render(){
     <div class="two"><label class="f">Wedding anniversary (optional)<input id="an" type="date"></label><label class="f">Who told you about us? (optional)<input id="rf" placeholder="Friend's name or phone"></label></div>
     <div class="two"><label class="f">Your goal<select id="go"><option value="">Choose</option><option>Weight loss</option><option>Muscle gain</option><option>General fitness</option><option>Strength</option><option>Sports</option></select></label><label class="f">Any health issue?<input id="he" placeholder="e.g. knee pain, BP, none"></label></div></div>
   <div class="card"><h3>Choose your plan</h3><p style="font-size:13px;color:var(--soft)">The price is fixed for each plan.</p>
-    <div class="plans">${plans.map((p, i) => `<label><input type="radio" name="pl" value="${p.id}" ${i === 0 ? "checked" : ""}><b>${esc(p.name)}</b><span>${inr(p.price)} · ${p.months} month${p.months > 1 ? "s" : ""}</span></label>`).join("")}</div>
+    <div class="plans">${plans.map((p, i) => `<label><input type="radio" name="pl" value="${p.id}" ${i === 0 ? "checked" : ""}><b>${esc(p.name)}</b><span>${inr(p.price)} · ${esc(p.dur || (p.days && p.days < 28 ? p.days + " days" : p.months + " month" + (p.months > 1 ? "s" : "")))}</span>${(p.gifts || []).length || p.freeze || p.deposit ? `<small style="display:block;font-size:11.5px;opacity:.75;margin-top:2px">${esc([...(p.gifts || []), ...(p.freeze ? [p.freeze + " days freeze"] : []), ...(p.extras || []), ...(p.deposit ? ["₹" + p.deposit + " back after " + (p.target || 70) + " days"] : [])].join(" · "))}</small>` : ""}</label>`).join("")}</div>
     ${PT ? `<label class="f" style="margin-top:12px">Trainer<select id="pt"><option value="">General trainer (included)</option>${trainers.map(t => `<option value="${t.id}">Personal trainer: ${esc(t.name)} (+${inr(PT.price)}/month)</option>`).join("")}</select></label>` : ""}
     <div class="sumbox" id="sum"></div></div>
   <div class="card"><h3>Payment</h3>
