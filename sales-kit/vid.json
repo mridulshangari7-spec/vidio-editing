@@ -1,0 +1,251 @@
+[
+{
+"id": "v00",
+"ch": "Shuruaat",
+"t": "text",
+"icon": "∞",
+"title": "Infinity Technologies",
+"sub": "Hum kya bechte hain, aur kaise bechte hain",
+"hi": "नमस्ते जी! यह इन्फिनिटी टेक्नोलॉजीज़ की ट्रेनिंग वीडियो है। इसमें देखेंगे, कि हम क्या बेचते हैं, और दुकान पर जाकर क्या बोलना है।",
+"cap": "Namaste! Is video mein: hum kya bechte hain, aur dukaan pe jaake kya bolna hai."
+},
+{
+"id": "v01",
+"ch": "Card kaise chalta hai",
+"t": "text",
+"icon": "📱",
+"title": "Tap ya Scan",
+"sub": "Tap: chip wala card · Scan: QR, har phone pe",
+"hi": "हमारे कार्ड में एक छोटी चिप होती है। ग्राहक अपना फ़ोन कार्ड के पास लाता है, और लिंक अपने आप खुल जाता है। जिनके फ़ोन में टैप नहीं चलता, वो क्यूआर कोड स्कैन कर लेते हैं। क्यूआर हर फ़ोन पर चलता है।",
+"cap": "Phone card ke paas lao, link khul jaata hai. Tap na chale to QR scan karo."
+},
+{
+"id": "v02",
+"ch": "Card kaise chalta hai",
+"t": "text",
+"icon": "🔁",
+"title": "Link baad mein badal sakte hain",
+"sub": "Card wahi rehta hai · On / off · Saal ka renewal",
+"hi": "सबसे बड़ी बात: कार्ड का लिंक हम बाद में भी बदल सकते हैं। कार्ड वही रहता है। और साल की फीस खत्म हो जाए, तो कार्ड बंद। रिन्यू करते ही, फिर से चालू।",
+"cap": "Link kabhi bhi badal sakte hain. Fees khatam to card band, renew karte hi chalu."
+},
+{
+"id": "v03",
+"ch": "1. NFC Card",
+"t": "img",
+"img": "posters/01-NFC-Smart-Card.jpg",
+"hi": "पहला: एन एफ सी कार्ड। एक कार्ड पर, ज़्यादा से ज़्यादा तीन काम। आगे एक टैप और एक क्यूआर, और पीछे एक क्यूआर। इसमें गूगल रिव्यू, इंस्टाग्राम, मेन्यू, पेमेंट, वेबसाइट, या डिजिटल विज़िटिंग कार्ड डाल सकते हैं।",
+"cap": "NFC Card: max 3 kaam. Aage 1 tap + 1 QR, peeche 1 QR."
+},
+{
+"id": "v04",
+"ch": "2. A4 Stand",
+"t": "img",
+"img": "posters/02-QR-Tap-Stand.jpg",
+"hi": "दूसरा: ए फ़ोर स्टैंड। ये काउंटर पर रखा जाता है, और इसमें चार काम आते हैं। जैसे राइनो जिम में: गूगल रिव्यू, इंस्टाग्राम, कैफ़े ऑर्डर, और वेबसाइट।",
+"cap": "A4 Stand: counter pe, max 4 kaam. Jaise Rhino's Gym mein."
+},
+{
+"id": "v05",
+"ch": "3. Link Page",
+"t": "img",
+"img": "posters/08-Link-Page.jpg",
+"hi": "तीसरा: लिंक पेज। जब बहुत सारे लिंक हों, जैसे एल्गिन के दस इंस्टाग्राम पेज, तो सब एक सुंदर पेज पर। कार्ड टैप करो, और सब एक ही जगह।",
+"cap": "Link Page: bahut saare links ek page pe. Jaise Elgin ke 10 Instagram pages."
+},
+{
+"id": "v06",
+"ch": "4. All-in-One",
+"t": "img",
+"img": "posters/03-All-in-One.jpg",
+"hi": "चौथा: ऑल इन वन। एक टैप में, दुकान का पूरा पेज। मेन्यू, वाई फ़ाई पासवर्ड, रिव्यू, पेमेंट, आज का ऑफ़र, टेबल बुकिंग। और इंतज़ार करते हुए खेलने के लिए, गेम्स भी।",
+"cap": "All-in-One: menu, Wi-Fi, review, payment, offer, booking aur games. Sab ek tap mein."
+},
+{
+"id": "v07",
+"ch": "5. Menu + Ordering",
+"t": "img",
+"img": "posters/04-Table-Ordering.jpg",
+"hi": "पाँचवाँ: डिजिटल मेन्यू और लाइव ऑर्डरिंग। हर टेबल पर क्यूआर। ग्राहक फ़ोन से ऑर्डर करता है, और ऑर्डर सीधा किचन की स्क्रीन पर जाता है। रेट बदलना हो, तो फ़ोन से बदलो, प्रिंट का खर्चा नहीं।",
+"cap": "Table se order, seedha kitchen screen pe. Rate phone se badlo."
+},
+{
+"id": "v08",
+"ch": "6. Hotel",
+"t": "img",
+"img": "posters/05-Hotel-Room-Card.jpg",
+"hi": "छठा: होटल रूम कार्ड। कमरे में मेन्यू का फ़ोल्डर और फ़ोन नंबर की लिस्ट हटाओ, और एक कार्ड लगाओ। गेस्ट फ़ोन से खाना, तौलिया, कैब, वाई फ़ाई, सब मँगवा सकता है।",
+"cap": "Hotel: menu folder hatao, ek card lagao. Khaana, towel, cab, Wi-Fi: phone se."
+},
+{
+"id": "v09",
+"ch": "7. Gym Software",
+"t": "img",
+"img": "posters/06-Gym-Software.jpg",
+"hi": "सातवाँ: जिम सॉफ़्टवेयर। हर फीस का मैसेज, मालिक के फ़ोन पर आता है। रसीद कोई बदल नहीं सकता। फेस मशीन से हाज़िरी, स्टाफ़, सैलरी, सब एक जगह। ये राइनो जिम में चल रहा है।",
+"cap": "Gym Software: har fees ka message owner ke phone pe. Rhino's Gym mein chal raha hai."
+},
+{
+"id": "v10",
+"ch": "8. Website",
+"t": "img",
+"img": "posters/07-Website.jpg",
+"hi": "आठवाँ: वेबसाइट। फ़ोन पर सुंदर चलने वाली वेबसाइट, जो गूगल पर भी दिखती है।",
+"cap": "Website: phone pe sundar, Google pe bhi dikhti hai."
+},
+{
+"id": "v11",
+"ch": "9. Aur bhi",
+"t": "img",
+"img": "posters/09-Digital-Visiting-Card.jpg",
+"hi": "और भी: डिजिटल विज़िटिंग कार्ड, जिससे नंबर एक टैप में फ़ोन में सेव हो जाता है। साथ में, यूपीआई स्टैंड, स्टैम्प कार्ड, और व्हाट्सऐप ऑटो रिप्लाई भी।",
+"cap": "Digital visiting card, UPI stand, stamp card, WhatsApp auto reply."
+},
+{
+"id": "v12",
+"ch": "Kisko bechein",
+"t": "list",
+"title": "Kis dukaan pe kya",
+"items": [
+"🍽️ Restaurant → table card + ordering",
+"🏨 Hotel → room card",
+"🏋️ Gym → software + stand",
+"💇 Salon, clinic, showroom → review stand",
+"🏠 Agent, doctor → visiting card"
+],
+"hi": "किस दुकान पर क्या बेचें? रेस्टोरेंट में, टेबल कार्ड और ऑर्डरिंग। होटल में, रूम कार्ड। जिम में, सॉफ़्टवेयर। सैलून, क्लिनिक और शोरूम में, रिव्यू वाला स्टैंड।",
+"cap": "Restaurant: table card. Hotel: room card. Gym: software. Salon, clinic: review stand."
+},
+{
+"id": "v13",
+"ch": "Visit kaise karein",
+"t": "list",
+"title": "Dukaan pe 5 kadam",
+"items": [
+"1. Owner se milo",
+"2. Poochho: dikkat kya hai?",
+"3. Sample card unke phone pe tap karwao",
+"4. Rhino's Gym ka asli kaam dikhao",
+"5. \"Design free mein bana ke dikhayenge\""
+],
+"hi": "दुकान पर जाकर: पहले मालिक से मिलो। फिर पूछो, कि दिक्कत क्या है। फिर सैंपल कार्ड, उनके अपने फ़ोन पर टैप करवाओ। राइनो जिम का असली काम दिखाओ। और आख़िर में बोलो: हम आपका डिज़ाइन, फ़्री में बनाकर दिखाएँगे।",
+"cap": "Owner se milo, dikkat poochho, unke phone pe demo, asli kaam dikhao, free design ki baat karo."
+},
+{
+"id": "v14",
+"ch": "Kya bolna hai",
+"t": "quote",
+"title": "30 second wali baat",
+"q": "Namaste sir, main Infinity Technologies se hoon. Customer bas phone tap karta hai, aur aapka Google review, Instagram ya menu khul jaata hai. Ek baar apne phone pe try karke dekhiye.",
+"hi": "बोलने की लाइन: नमस्ते सर, मैं इन्फिनिटी टेक्नोलॉजीज़ से हूँ। ग्राहक बस फ़ोन टैप करता है, और आपका गूगल रिव्यू, इंस्टाग्राम या मेन्यू खुल जाता है। एक बार अपने फ़ोन पर ट्राई करके देखिए।",
+"cap": "\"Ek baar apne phone pe try karke dekhiye.\" Aur card aage karo."
+},
+{
+"id": "v15",
+"ch": "Rate ka sawal",
+"t": "quote",
+"title": "Rate poochhein to",
+"q": "Sir, owner aapko aaj hi WhatsApp pe exact rate bhejenge.",
+"hi": "अगर रेट पूछें, तो बोलो: मालिक आपको आज ही व्हाट्सऐप पर रेट भेजेंगे। रेट ख़ुद कभी मत बताना। और जिस सवाल का जवाब न पता हो, बोलो: मैं कन्फ़र्म करके बताता हूँ।",
+"cap": "Rate khud kabhi mat batao. Pata na ho to: \"Main confirm karke batata hoon.\""
+},
+{
+"id": "v16",
+"ch": "Roz ka report",
+"t": "list",
+"title": "Har shaam report",
+"items": [
+"Kitni dukaan gaye",
+"Kisko demo dikhaya",
+"Kaun interested hai (naam + number)",
+"Order mile",
+"Kal kisko phone karna hai"
+],
+"hi": "हर शाम सर को रिपोर्ट भेजो: कितनी दुकान गए, किसको डेमो दिखाया, कौन इंटरेस्टेड है, और कल किसको फ़ोन करना है।",
+"cap": "Har shaam Sir ko WhatsApp pe report bhejo."
+},
+{
+"id": "v17",
+"ch": "Bas itna",
+"t": "text",
+"icon": "🙂",
+"title": "Muskurao. Suno. Dikhao.",
+"sub": "WhatsApp / Call: 98158 03736",
+"hi": "बस इतना ही। मुस्कुराओ, पहले सुनो, फिर दिखाओ। हमारा नंबर है: नौ आठ एक पाँच आठ, शून्य तीन सात तीन छह। धन्यवाद!",
+"cap": "Muskurao, pehle suno, phir dikhao. WhatsApp: 98158 03736"
+},
+{
+"id": "r03",
+"ch": "1. NFC Card",
+"t": "img",
+"img": "posters/01-NFC-Smart-Card.jpg",
+"hi": "एन एफ सी कार्ड। एक कार्ड पर, ज़्यादा से ज़्यादा तीन काम। आगे एक टैप और एक क्यूआर, और पीछे एक क्यूआर। इसमें गूगल रिव्यू, इंस्टाग्राम, मेन्यू, पेमेंट, वेबसाइट, या डिजिटल विज़िटिंग कार्ड डाल सकते हैं।",
+"cap": "NFC Card: max 3 kaam. Aage 1 tap + 1 QR, peeche 1 QR."
+},
+{
+"id": "r04",
+"ch": "2. A4 Stand",
+"t": "img",
+"img": "posters/02-QR-Tap-Stand.jpg",
+"hi": "ए फ़ोर स्टैंड। ये काउंटर पर रखा जाता है, और इसमें चार काम आते हैं। जैसे राइनो जिम में: गूगल रिव्यू, इंस्टाग्राम, कैफ़े ऑर्डर, और वेबसाइट।",
+"cap": "A4 Stand: counter pe, max 4 kaam. Jaise Rhino's Gym mein."
+},
+{
+"id": "r05",
+"ch": "3. Link Page",
+"t": "img",
+"img": "posters/08-Link-Page.jpg",
+"hi": "लिंक पेज। जब बहुत सारे लिंक हों, जैसे एल्गिन के दस इंस्टाग्राम पेज, तो सब एक सुंदर पेज पर। कार्ड टैप करो, और सब एक ही जगह।",
+"cap": "Link Page: bahut saare links ek page pe. Jaise Elgin ke 10 Instagram pages."
+},
+{
+"id": "r06",
+"ch": "4. All-in-One",
+"t": "img",
+"img": "posters/03-All-in-One.jpg",
+"hi": "ऑल इन वन। एक टैप में, दुकान का पूरा पेज। मेन्यू, वाई फ़ाई पासवर्ड, रिव्यू, पेमेंट, आज का ऑफ़र, टेबल बुकिंग। और इंतज़ार करते हुए खेलने के लिए, गेम्स भी।",
+"cap": "All-in-One: menu, Wi-Fi, review, payment, offer, booking aur games. Sab ek tap mein."
+},
+{
+"id": "r07",
+"ch": "5. Menu + Ordering",
+"t": "img",
+"img": "posters/04-Table-Ordering.jpg",
+"hi": "डिजिटल मेन्यू और लाइव ऑर्डरिंग। हर टेबल पर क्यूआर। ग्राहक फ़ोन से ऑर्डर करता है, और ऑर्डर सीधा किचन की स्क्रीन पर जाता है। रेट बदलना हो, तो फ़ोन से बदलो, प्रिंट का खर्चा नहीं।",
+"cap": "Table se order, seedha kitchen screen pe. Rate phone se badlo."
+},
+{
+"id": "r08",
+"ch": "6. Hotel",
+"t": "img",
+"img": "posters/05-Hotel-Room-Card.jpg",
+"hi": "होटल रूम कार्ड। कमरे में मेन्यू का फ़ोल्डर और फ़ोन नंबर की लिस्ट हटाओ, और एक कार्ड लगाओ। गेस्ट फ़ोन से खाना, तौलिया, कैब, वाई फ़ाई, सब मँगवा सकता है।",
+"cap": "Hotel: menu folder hatao, ek card lagao. Khaana, towel, cab, Wi-Fi: phone se."
+},
+{
+"id": "r09",
+"ch": "7. Gym Software",
+"t": "img",
+"img": "posters/06-Gym-Software.jpg",
+"hi": "जिम सॉफ़्टवेयर। हर फीस का मैसेज, मालिक के फ़ोन पर आता है। रसीद कोई बदल नहीं सकता। फेस मशीन से हाज़िरी, स्टाफ़, सैलरी, सब एक जगह। ये राइनो जिम में चल रहा है।",
+"cap": "Gym Software: har fees ka message owner ke phone pe. Rhino's Gym mein chal raha hai."
+},
+{
+"id": "r10",
+"ch": "8. Website",
+"t": "img",
+"img": "posters/07-Website.jpg",
+"hi": "वेबसाइट। फ़ोन पर सुंदर चलने वाली वेबसाइट, जो गूगल पर भी दिखती है।",
+"cap": "Website: phone pe sundar, Google pe bhi dikhti hai."
+},
+{
+"id": "r99",
+"ch": "Infinity",
+"t": "text",
+"icon": "∞",
+"title": "Apne business ke liye",
+"sub": "WhatsApp / Call: 98158 03736 · Amritsar",
+"hi": "अपने बिज़नेस के लिए, आज ही व्हाट्सऐप कीजिए। इन्फिनिटी टेक्नोलॉजीज़, अमृतसर।",
+"cap": "Apne business ke liye aaj hi WhatsApp karo: 98158 03736"
+}
+]

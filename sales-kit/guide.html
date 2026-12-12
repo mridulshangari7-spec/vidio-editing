@@ -1,0 +1,410 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Infinity – Sales Guide</title>
+<style>
+@font-face{font-family:P;src:url(Poppins-400.ttf);font-weight:400}@font-face{font-family:P;src:url(Poppins-500.ttf);font-weight:500}@font-face{font-family:P;src:url(Poppins-600.ttf);font-weight:600}@font-face{font-family:P;src:url(Poppins-700.ttf);font-weight:700}
+@page{size:A4;margin:0}*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#14120f;--mut:#6b655c;--line:#e7e0d3;--cream:#f5f1e9;--gold:#c99a3b;--gold2:#f3e3bd;--grn:#2f7a55;--red:#b8432f;--blu:#2d5f9a}
+body{font-family:P,Arial,sans-serif;color:var(--ink);font-size:10.5pt;line-height:1.5}
+.pg{width:210mm;height:297mm;padding:16mm 15mm 14mm;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.pg:after{content:attr(data-n);position:absolute;bottom:7mm;right:15mm;font-size:8pt;color:#aaa}
+.pg:before{content:"INFINITY TECHNOLOGIES · SALES GUIDE";position:absolute;bottom:7mm;left:15mm;font-size:7pt;letter-spacing:.18em;color:#bbb}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:6mm}
+.num{width:15mm;height:15mm;border-radius:4mm;background:var(--ink);color:var(--gold2);display:grid;place-items:center;font:700 18pt P;flex:none}
+.top h1{font:700 21pt/1.1 P}
+.top p{color:var(--mut);font-size:10pt}
+h2{font:600 12pt P;margin:5mm 0 2mm;display:flex;align-items:center;gap:6px}
+h2 i{font-style:normal;width:7mm;height:7mm;border-radius:2mm;display:grid;place-items:center;font-size:11pt;background:var(--cream)}
+ul{padding-left:5mm}li{margin:.8mm 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+.c3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+.box{background:var(--cream);border-radius:4mm;padding:4mm 5mm}
+.say{background:#fff8e6;border-left:3px solid var(--gold);border-radius:0 3mm 3mm 0;padding:3mm 4.5mm;font-size:10.5pt;margin:2mm 0}
+.say b{color:#8a6410}
+.tip{background:#eaf4ee;border-radius:3mm;padding:3mm 4.5mm;font-size:9.5pt;margin-top:3mm}
+.warn{background:#fbecea;border-radius:3mm;padding:3mm 4.5mm;font-size:9.5pt;margin-top:3mm}
+.rate{display:inline-block;background:var(--ink);color:#fff;border-radius:99px;padding:1mm 4mm;font-size:8.5pt;margin-top:3mm}
+.phone{width:100%;border-radius:5mm;border:1.6mm solid #111;box-shadow:0 3mm 8mm rgba(0,0,0,.15);display:block}
+.phones{display:flex;gap:4mm;align-items:flex-start}
+.phones figure{flex:1;text-align:center;font-size:8pt;color:var(--mut)}
+.phones figcaption{margin-top:1.5mm}
+.qrw{display:flex;gap:3mm;align-items:center;background:#fff;border:1px solid var(--line);border-radius:3mm;padding:2.5mm 3mm;font-size:8.5pt}
+.qrw .q{width:22mm;height:22mm;flex:none}.qrw .q svg{width:100%;height:100%}
+.qrw b{font-size:9.5pt;display:block}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+th{background:var(--ink);color:#fff;text-align:left;padding:2mm 2.5mm;font-weight:600}
+td{border-bottom:1px solid var(--line);padding:2mm 2.5mm;vertical-align:top}
+tr:nth-child(even) td{background:#faf8f3}
+.chip{display:inline-block;background:var(--cream);border:1px solid var(--line);border-radius:99px;padding:.5mm 3mm;margin:.6mm .4mm;font-size:9pt}
+.big{font:700 34pt/1.05 P}
+.steps{counter-reset:s;display:grid;gap:3mm}
+.step{display:flex;gap:4mm;align-items:flex-start;background:var(--cream);border-radius:3.5mm;padding:3.5mm 4.5mm}
+.step:before{counter-increment:s;content:counter(s);width:9mm;height:9mm;border-radius:50%;background:var(--ink);color:var(--gold2);display:grid;place-items:center;font-weight:700;flex:none}
+.step>div>b:first-child{display:block;font-size:11pt}
+/* card mockups */
+.card{width:85.6mm;height:54mm;border-radius:3.5mm;position:relative;box-shadow:0 2.5mm 6mm rgba(0,0,0,.18);overflow:hidden;color:#fff;background:linear-gradient(135deg,#1f2d3a,#0f1820)}
+.slot{position:absolute;border:1.3px dashed var(--gold2);border-radius:2.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:8pt;line-height:1.2;color:var(--gold2)}
+.slot b{font-size:15pt;color:#fff}
+.stand{width:62mm;height:88mm;border-radius:3mm;background:linear-gradient(160deg,#233646,#101a22);padding:5mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm;box-shadow:0 3mm 8mm rgba(0,0,0,.2);position:relative;padding-top:15mm}
+.stand .slot{position:static}
+.ov{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.ov div{background:var(--cream);border-radius:4mm;padding:4mm;min-height:31mm}
+.ov b{display:block;font-size:11pt;margin-top:1mm}
+.ov span{font-size:8.6pt;color:var(--mut);line-height:1.35;display:block;margin-top:1mm}
+.ov em{font-style:normal;font-size:20pt}
+.cover{background:radial-gradient(90% 60% at 85% 10%,#3a2c12 0%,transparent 60%),linear-gradient(170deg,#17140f,#0b0a08);color:#fff;padding:22mm 18mm}
+.cover:before,.cover:after{display:none}
+</style></head><body>
+
+<!-- COVER -->
+<section class="pg cover">
+  <svg viewBox="0 0 64 64" style="width:22mm"><path d="M20 22c-6 0-10 4.5-10 10s4 10 10 10c8 0 16-20 24-20 6 0 10 4.5 10 10s-4 10-10 10c-8 0-16-20-24-20z" fill="none" stroke="#f3e3bd" stroke-width="4.5"/></svg>
+  <p style="letter-spacing:.3em;font-size:9pt;color:#c9b27a;margin-top:8mm">INFINITY TECHNOLOGIES · AMRITSAR</p>
+  <div class="big" style="margin-top:6mm;font-size:42pt">Sales Guide</div>
+  <p style="font-size:16pt;color:#e6dcc4;margin-top:3mm;line-height:1.35">Hum kya bechte hain,<br>kisko bechte hain,<br>aur kaise bechte hain.</p>
+  <div style="margin-top:16mm;display:grid;grid-template-columns:repeat(2,1fr);gap:4mm;max-width:150mm">
+    <div style="border:1px solid #4a3f2a;border-radius:4mm;padding:4mm"><b style="color:#f3e3bd">Owner ke liye</b><br><span style="color:#c9c0ad;font-size:9.5pt">Saare products samajhne ke liye: page 2 se 11</span></div>
+    <div style="border:1px solid #4a3f2a;border-radius:4mm;padding:4mm"><b style="color:#f3e3bd">Sales team ke liye</b><br><span style="color:#c9c0ad;font-size:9.5pt">Dukaan pe kya bolna hai: page 12 se 17</span></div>
+  </div>
+  <div style="position:absolute;left:18mm;right:18mm;bottom:20mm;display:flex;justify-content:space-between;align-items:flex-end;color:#c9c0ad;font-size:9.5pt">
+    <div>Customer ke liye number<br><b style="color:#fff;font-size:15pt">98158 03736</b></div>
+    <div style="text-align:right">Rates abhi is guide mein nahi hain.<br>Rate hamesha owner (Sir) batayenge.</div>
+  </div>
+</section>
+
+<!-- OVERVIEW -->
+<section class="pg" data-n="2">
+  <div class="top"><div class="num">∞</div><div><h1>Hum kya bechte hain</h1><p>Ek line mein: dukaan ka kaam phone pe aasaan bana dete hain. Customer phone tap kare ya QR scan kare, aur kaam ho jaaye.</p></div></div>
+  <div class="ov">
+    <div><em>💳</em><b>1. NFC Card</b><span>Ek card, zyada se zyada 3 kaam: review, Instagram, menu, payment, website, visiting card.</span></div>
+    <div><em>🪧</em><b>2. A4 Stand</b><span>Counter pe khada stand. Zyada se zyada 4 kaam. Jaise Rhino's Gym ka stand.</span></div>
+    <div><em>🔗</em><b>3. Link Page</b><span>Bahut saare links ek page pe. Jaise Elgin ke 10 Instagram pages ek jagah.</span></div>
+    <div><em>⭐</em><b>4. All-in-One</b><span>Ek tap, sab kuch: menu, review, Wi-Fi, games, payment, offers, booking.</span></div>
+    <div><em>🍽️</em><b>5. Digital Menu + Ordering</b><span>Table pe QR. Customer phone se order kare, order kitchen screen pe jaaye.</span></div>
+    <div><em>🏨</em><b>6. Hotel Room System</b><span>Kamre ka menu folder aur phone list hata do. Ek card pe saari room service.</span></div>
+    <div><em>🏋️</em><b>7. Gym Software</b><span>Fees, members, staff, face machine, owner ke phone pe alerts. Chori band.</span></div>
+    <div><em>🌐</em><b>8. Website</b><span>Business ki apni sundar website. Phone pe chalti hai, Google pe dikhti hai.</span></div>
+    <div><em>➕</em><b>9. Aur bhi</b><span>UPI QR stand, digital visiting card, stamp card, WhatsApp auto reply.</span></div>
+  </div>
+  <h2><i>🎯</i>Sabse aasaan bikne wali cheez</h2>
+  <p><b>NFC Review Card / Stand.</b> Har dukaan ko Google pe zyada 5 star reviews chahiye. Ye chhoti cheez hai, jaldi bikti hai. Ek baar card lag gaya, to customer humein jaanta hai. Phir wahi customer menu, website, software bhi lega.</p>
+  <h2><i>🤝</i>Hamare customers (ye naam bata sakte ho)</h2>
+  <div><span class="chip">🏋️ Rhino's Gym, Ranjit Avenue</span><span class="chip">🏨 Elgin (The Governor House, Elgin Café, Grain)</span><span class="chip">🍕 La Roma Pizzeria</span><span class="chip">☕ Chai Sutta Bar</span></div>
+  <div class="tip"><b>Yaad rakho:</b> pehle chhoti cheez becho (card/stand). Bharosa ban jaaye, phir badi cheez (menu system, website, software).</div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="pg" data-n="3">
+  <div class="top"><div class="num">?</div><div><h1>Card kaam kaise karta hai</h1><p>Ye page owner ke samajhne ke liye hai. Customer pooche to bhi yahi batana hai.</p></div></div>
+  <div class="cols">
+    <div class="box"><h2 style="margin-top:0"><i>📱</i>TAP (NFC chip)</h2>
+      <p>Card ke andar ek chhoti chip hai. Customer apna phone card ke paas laata hai, aur link apne aap khul jaata hai. Koi app nahi chahiye.</p>
+      <ul><li><b>Android:</b> NFC on hona chahiye. Zyada tar phones mein on hi hota hai.</li><li><b>iPhone XR ya naya:</b> phone ka upar wala hissa card ke paas lao.</li></ul></div>
+    <div class="box"><h2 style="margin-top:0"><i>🔲</i>SCAN (QR code)</h2>
+      <p>Har phone ka camera QR scan karta hai. Purana phone ho ya NFC band ho, QR hamesha chalta hai.</p>
+      <ul><li>Camera kholo, QR pe rakho, link pe tap karo.</li><li>Isliye har card/stand pe tap aur QR <b>dono</b> dete hain.</li></ul></div>
+  </div>
+  <h2><i>🔁</i>Hamari sabse badi khoobi: link baad mein badal sakte hain</h2>
+  <p>Card ke andar seedha Google ya Instagram ka link nahi hota. Card pehle <b>hamare system</b> pe aata hai, aur wahan se customer ke link pe jaata hai. Iska fayda:</p>
+  <ul>
+    <li>Customer ka menu, Instagram ya offer badle, to <b>card wahi rehta hai</b>, hum apni taraf se link badal dete hain.</li>
+    <li>Card ko <b>on/off</b> kar sakte hain. Saal ki fees (subscription) khatam hui to card "paused" dikhata hai. Renew karte hi turant chalu.</li>
+    <li>Isse har saal renewal ka paisa aata hai. Ye hamari regular kamai hai.</li>
+  </ul>
+  <div style="display:flex;gap:2mm;align-items:center;font-size:9pt;text-align:center;margin-top:3mm">
+    <div class="box" style="flex:1;padding:3mm">💳<br><b>Customer ka card</b><br>tap / scan</div>→<div class="box" style="flex:1;padding:3mm;background:#14120f;color:#f3e3bd">∞<br><b>Hamara system</b><br>card on hai? kaunsa link?</div>→<div class="box" style="flex:1;padding:3mm">⭐<br><b>Google review</b><br>(ya jo bhi link)</div></div>
+  <div class="cols" style="margin-top:4mm">
+    <div class="box"><h2 style="margin-top:0"><i>🧾</i>Card banane ke liye kya chahiye</h2>
+      <ul><li>Business ka naam aur logo</li><li>Har kaam ka link (Google review link, Instagram ID, menu, UPI ID…)</li><li>Rang (colour) pasand</li><li>Kitne card/stand chahiye</li></ul></div>
+    <div class="box"><h2 style="margin-top:0"><i>⏱️</i>Kitne din mein</h2>
+      <ul><li>Card/stand: design 1 din, print aur chip likhna 2–4 din</li><li>Menu/website/software: 3–7 din (kaam ke hisaab se)</li><li>Hum khud jaake lagwa dete hain aur test karte hain</li></ul></div>
+  </div>
+</section>
+
+<!-- 1 CARD -->
+<section class="pg" data-n="4">
+  <div class="top"><div class="num">1</div><div><h1>NFC Card</h1><p>Ek card, zyada se zyada 3 kaam. Counter, table, reception ya jeb mein.</p></div></div>
+  <div class="cols" style="align-items:center">
+    <div>
+      <p style="font-size:9pt;color:var(--mut);margin-bottom:1.5mm">AAGE (FRONT): 1 tap + 1 QR</p>
+      <div class="card"><div style="position:absolute;left:5mm;top:5mm;font-weight:700;font-size:11pt">Business Name</div>
+        <div class="slot" style="left:5mm;bottom:5mm;width:36mm;height:28mm"><b>📱 1</b>TAP<br>(chip, card ke andar)</div>
+        <div class="slot" style="right:5mm;bottom:5mm;width:30mm;height:38mm"><b>🔲 2</b>QR scan</div></div>
+      <p style="font-size:9pt;color:var(--mut);margin:4mm 0 1.5mm">PEECHE (BACK): 1 QR</p>
+      <div class="card" style="background:linear-gradient(135deg,#e9edf1,#cfd8e0);color:var(--ink)"><div style="position:absolute;left:5mm;top:5mm;font-weight:700;font-size:11pt">Scan &amp; Pay</div>
+        <div class="slot" style="right:5mm;top:6mm;width:38mm;height:42mm;border-color:#5b6b7a;color:#33414e"><b style="color:var(--ink)">🔲 3</b>QR scan</div></div>
+    </div>
+    <div>
+      <div class="box"><b>Matlab: ek card = 3 alag kaam tak</b><br><span style="font-size:9.5pt">Tap aur aage wala QR ek hi link bhi ho sakta hai. Customer chahe to 1 ya 2 kaam bhi le sakta hai.</span></div>
+      <h2><i>✅</i>Card mein kya kya daal sakte hain</h2>
+      <div><span class="chip">⭐ Google review</span><span class="chip">📸 Instagram follow</span><span class="chip">📖 Digital menu</span><span class="chip">🌐 Website</span><span class="chip">💳 Payment (UPI)</span><span class="chip">👤 Digital visiting card</span><span class="chip">💬 WhatsApp</span><span class="chip">📶 Wi-Fi</span><span class="chip">▶️ YouTube</span><span class="chip">📍 Location</span></div>
+      <h2><i>💡</i>Achhe combination</h2>
+      <table><tr><th>Kahan</th><th>1 Tap</th><th>2 QR</th><th>3 Back QR</th></tr>
+        <tr><td>Restaurant table</td><td>Menu</td><td>Menu</td><td>Google review</td></tr>
+        <tr><td>Dukaan counter</td><td>Review</td><td>Instagram</td><td>Payment</td></tr>
+        <tr><td>Gym reception</td><td>Review</td><td>Review</td><td>Payment</td></tr>
+        <tr><td>Owner ki jeb</td><td>Visiting card</td><td>Visiting card</td><td>WhatsApp</td></tr></table>
+    </div>
+  </div>
+  <h2><i>🏆</i>Asli kaam: Rhino's Gym ka card (aage aur peeche)</h2>
+  <div style="display:flex;gap:5mm"><img src="../stand/card-1.png" style="width:50%;border-radius:3mm;box-shadow:0 2mm 5mm rgba(0,0,0,.15)"><img src="../stand/card-2.png" style="width:50%;border-radius:3mm;box-shadow:0 2mm 5mm rgba(0,0,0,.15)"></div>
+  <div class="say"><b>Bolo aise:</b> "Sir, aapke customer bas phone card pe lagayenge aur seedha aapka Google review khul jaayega. 5 star reviews badhenge, aur Google pe aapki dukaan upar aayegi."</div>
+</section>
+
+<!-- 2 STAND -->
+<section class="pg" data-n="5">
+  <div class="top"><div class="num">2</div><div><h1>A4 Stand</h1><p>Counter ya reception pe khada acrylic stand. Zyada se zyada 4 kaam. Sabko door se dikhta hai.</p></div></div>
+  <div class="cols">
+    <div><img src="../stand/a4-1.png" style="width:100%;border-radius:3mm;box-shadow:0 3mm 8mm rgba(0,0,0,.2)"><p style="font-size:8.5pt;color:var(--mut);text-align:center;margin-top:2mm">Asli kaam: Rhino's Gym ka A4 stand, 4 kaam ek saath</p></div>
+    <div>
+      <div class="box"><b>Ek stand = 4 kaam tak</b><br><span style="font-size:9.5pt">Har kaam ka apna QR, aur stand mein tap chip bhi. Rhino's Gym mein: Google review, Instagram, café order, website.</span></div>
+      <h2><i>🏪</i>Kisko bechein</h2>
+      <ul><li>Restaurant, café, dhaba: menu + review + Instagram + payment</li><li>Gym: review + Instagram + website + café/supplement</li><li>Salon, parlour: review + Instagram + booking (WhatsApp) + payment</li><li>Clinic, hospital: review + appointment + location + payment</li><li>Showroom, dukaan: review + Instagram + catalogue + payment</li></ul>
+      <h2><i>👍</i>Card se better kab</h2>
+      <p>Jab dukaan mein bheed ho aur sabko ek jagah se dikhna chahiye (reception, billing counter). Card tables pe, stand counter pe. Dono saath mein becho.</p>
+      <div class="say"><b>Bolo aise:</b> "Sir, ek stand counter pe rakh do. Customer billing ke time free hota hai, wahi time review aur Instagram follow ka hai. Ek stand se 4 kaam."</div>
+      <div class="tip">Stand aur card dono pe <b>Infinity</b> ka chhota naam aur hamara number hota hai. Dusri dukaan wale dekhte hain, to humein naye customer milte hain.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 LINK PAGE -->
+<section class="pg" data-n="6">
+  <div class="top"><div class="num">3</div><div><h1>Link Page</h1><p>Ek page jismein bahut saare links. Card ya stand pe sirf 3–4 jagah hoti hai; page pe jitne chahe utne.</p></div></div>
+  <div class="cols">
+    <div class="phones"><figure><img class="phone" src="shots/elgin.png"><figcaption>Asli kaam: Elgin ke 10 Instagram pages, ek page pe</figcaption></figure></div>
+    <div>
+      <h2 style="margin-top:0"><i>🔗</i>Ye kya hai</h2>
+      <p>Business ki apni design wala ek page. Uspe saare Instagram pages, website, branches, offers. Customer card tap kare, ye page khule, wahan se jo chahe follow kare.</p>
+      <h2><i>🏪</i>Kisko bechein</h2>
+      <ul><li><b>Jinke kai branch/brand hain:</b> hotel group, restaurant chain, school ke branches</li><li><b>Influencer, artist, doctor:</b> Instagram, YouTube, appointment, sab ek jagah</li><li><b>Event, shaadi:</b> photos, location, schedule</li></ul>
+      <h2><i>✨</i>Kyon achha hai</h2>
+      <ul><li>Business ke rang aur photos mein design, sasta "Linktree" jaisa nahi lagta</li><li>Links kabhi bhi badal sakte hain</li><li>Instagram bio mein bhi yahi link daal sakte hain</li></ul>
+      <div class="say"><b>Bolo aise:</b> "Sir, aapke 5 brand hain, par customer sirf ek ko follow karta hai. Ek card pe sab pages aa jaayenge, customer ek hi baar mein sab follow kar lega."</div>
+      <div class="qrw" style="margin-top:4mm"><div class="q" data-u="https://growwithinfinity.github.io/elgin/"></div><div><b>Demo kholo</b>Elgin ka page<br>growwithinfinity.github.io/elgin</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ALL IN ONE -->
+<section class="pg" data-n="7">
+  <div class="top"><div class="num">4</div><div><h1>All-in-One Card / Stand</h1><p>Ek tap, aur customer ke phone pe dukaan ka poora page. Jo chahiye sab ek jagah.</p></div></div>
+  <div class="phones">
+    <figure><img class="phone" src="shots/aio.png"><figcaption>Main page</figcaption></figure>
+    <figure><img class="phone" src="shots/aio-wifi.png"><figcaption>Wi-Fi password, ek tap mein copy</figcaption></figure>
+    <figure><img class="phone" src="shots/aio-spin.png"><figcaption>Game: spin karo, inaam jeeto</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4mm">
+    <div>
+      <h2 style="margin-top:0"><i>📦</i>Page mein kya kya hai</h2>
+      <div><span class="chip">📖 Menu + order</span><span class="chip">⭐ Google review</span><span class="chip">📶 Wi-Fi password</span><span class="chip">💳 UPI payment</span><span class="chip">📸 Instagram</span><span class="chip">💬 WhatsApp</span><span class="chip">📞 Call</span><span class="chip">📍 Directions</span><span class="chip">🎁 Aaj ka offer</span><span class="chip">🥪 Today's special</span><span class="chip">🎡 Spin &amp; win</span><span class="chip">⭕ Tic-tac-toe</span><span class="chip">🧠 Memory game</span><span class="chip">🎟️ Stamp card</span><span class="chip">📅 Table booking</span><span class="chip">💭 Owner ko seedhi shikayat</span><span class="chip">🎶 Events</span><span class="chip">👤 Number save</span></div>
+    </div>
+    <div>
+      <h2 style="margin-top:0"><i>💰</i>Customer ka fayda</h2>
+      <ul><li>Staff se baar baar Wi-Fi password, menu nahi poochhna padta</li><li>Wait karte waqt customer game khelta hai, bore nahi hota</li><li>Offer aur special roz badal sakte hain</li><li>Shikayat Google pe nahi, owner ke paas aati hai</li></ul>
+      <div class="qrw" style="margin-top:3mm"><div class="q" data-u="https://growwithinfinity.github.io/aio-demo/"></div><div><b>Demo kholo</b>Sample café ka page<br>growwithinfinity.github.io/aio-demo</div></div>
+    </div>
+  </div>
+  <div class="say"><b>Bolo aise:</b> "Sir, ek card table pe. Customer tap kare to menu, Wi-Fi, review, payment, offer, sab ek jagah. Wait karte waqt game bhi khelega. Staff ka time bachega."</div>
+</section>
+
+<!-- 5 DIGITAL MENU -->
+<section class="pg" data-n="8">
+  <div class="top"><div class="num">5</div><div><h1>Digital Menu + Live Ordering</h1><p>Har table pe QR/card. Customer phone se order kare, order seedha kitchen ki screen pe.</p></div></div>
+  <div class="phones">
+    <figure><img class="phone" src="shots/order.png"><figcaption>Table 4 ka menu, photo aur rate ke saath</figcaption></figure>
+    <figure><img class="phone" src="shots/rhino-menu.png"><figcaption>Asli kaam: Nutrition Treat café ka menu</figcaption></figure>
+    <figure><img class="phone" src="shots/review.png"><figcaption>Khaane ke baad: review</figcaption></figure>
+  </div>
+  <h2><i>🔄</i>Kaise chalta hai</h2>
+  <div style="display:flex;gap:2mm;align-items:center;font-size:9pt;text-align:center">
+    <div class="box" style="flex:1;padding:3mm">📱<br><b>Scan</b><br>table QR</div>→<div class="box" style="flex:1;padding:3mm">🛒<br><b>Order</b><br>phone se</div>→<div class="box" style="flex:1;padding:3mm">👨‍🍳<br><b>Kitchen</b><br>screen pe aaya</div>→<div class="box" style="flex:1;padding:3mm">🍽️<br><b>Ready</b><br>customer ko msg</div>→<div class="box" style="flex:1;padding:3mm">💳<br><b>Bill</b><br>UPI se</div></div>
+  <div class="cols" style="margin-top:3mm">
+    <div><ul><li>Rate badalna ho to print dobara nahi, phone se badlo</li><li>"Waiter bulao", "paani", "bill" button bhi</li><li>Galat order kam, waiter ka kaam kam</li><li>Kaunsi dish zyada bikti hai, pata chalta hai</li></ul></div>
+    <div><div class="qrw"><div class="q" data-u="https://growwithinfinity.github.io/order-demo/tables.html"></div><div><b>Demo kholo</b>Table QR + kitchen screen (PIN 1234). Ek phone pe order, doosre pe kitchen.</div></div></div>
+  </div>
+  <div class="say"><b>Bolo aise:</b> "Sir, rush time mein waiter late hota hai, customer gussa hota hai. Table se hi order seedha kitchen jaayega. Menu ka rate kabhi bhi phone se badlo, print ka kharcha khatam."</div>
+</section>
+
+<!-- 6 HOTEL -->
+<section class="pg" data-n="9">
+  <div class="top"><div class="num">6</div><div><h1>Hotel Room System</h1><p>Har kamre mein menu ka folder aur phone numbers ki list hoti hai. Uski jagah ek card/stand.</p></div></div>
+  <div class="phones">
+    <figure><img class="phone" src="shots/hotel.png"><figcaption>Room 204 ka page</figcaption></figure>
+    <figure><img class="phone" src="shots/hotel-order.png"><figcaption>Khana order, status live</figcaption></figure>
+    <figure><img class="phone" src="shots/hotel-hk.png"><figcaption>Towel, paani, safai: ek tap</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4mm">
+    <div><h2 style="margin-top:0"><i>🛎️</i>Guest kya kar sakta hai</h2>
+      <div><span class="chip">🍽️ Room mein khana order</span><span class="chip">🧹 Housekeeping</span><span class="chip">📶 Wi-Fi</span><span class="chip">⏰ Wake-up call</span><span class="chip">🚕 Cab booking</span><span class="chip">👕 Laundry</span><span class="chip">🕚 Late checkout</span><span class="chip">🛕 Amritsar ghoomne ki jagah</span><span class="chip">🍳 Breakfast time</span><span class="chip">⭐ Review</span><span class="chip">💭 Manager ko shikayat</span></div></div>
+    <div><h2 style="margin-top:0"><i>🏨</i>Hotel ka fayda</h2>
+      <ul><li>Har card ko apne room number pata hota hai</li><li>Reception pe phone kam aate hain</li><li>Room service ki kamai badhti hai (photo wala menu)</li><li>Checkout pe review, Google rating upar</li><li>Ganda folder, purana rate: sab khatam</li></ul></div>
+  </div>
+  <div class="cols" style="margin-top:2mm;align-items:center">
+    <div class="say"><b>Bolo aise:</b> "Sir, kamre ka menu folder purana ho jaata hai, guest baar baar reception phone karta hai. Ek card lagao: khana, towel, cab, Wi-Fi, sab phone se. Checkout pe review bhi."</div>
+    <div class="qrw"><div class="q" data-u="https://growwithinfinity.github.io/hotel-demo/?room=204"></div><div><b>Demo kholo</b>Sample hotel, room 204<br>growwithinfinity.github.io/hotel-demo</div></div>
+  </div>
+</section>
+
+<!-- 7 GYM -->
+<section class="pg" data-n="10">
+  <div class="top"><div class="num">7</div><div><h1>Gym Software</h1><p>Rhino's Gym mein chal raha hai. Owner ka sabse bada dukh: staff fees mein chori. Ye software wo band karta hai.</p></div></div>
+  <div class="phones">
+    <figure><img class="phone" src="../man/shots/03-easyhome.png"><figcaption>Owner ki home screen</figcaption></figure>
+    <figure><img class="phone" src="../man/shots/08-fees.png"><figcaption>Har fees ki receipt</figcaption></figure>
+    <figure><img class="phone" src="../man/shots/00-telegram.png"><figcaption>Owner ke phone pe alert</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:3mm">
+    <div><h2 style="margin-top:0"><i>🧰</i>Software mein kya hai</h2>
+      <ul style="font-size:9.5pt"><li>Members, plans, fees, receipt (WhatsApp pe)</li><li>Baaki fees ki list aur yaad dilana</li><li>Face machine se attendance (eSSL)</li><li>Staff attendance, salary, advance</li><li>Enquiry (naye log) ka record aur follow-up</li><li>Personal training sessions</li><li>Protein/shake ki dukaan (POS)</li><li>Kharcha, munafa, monthly report</li></ul></div>
+    <div><h2 style="margin-top:0"><i>🔒</i>Chori kaise rukti hai</h2>
+      <ul style="font-size:9.5pt"><li>Har payment pe owner ke phone pe turant message</li><li>Receipt edit nahi hoti, sirf cancel, wo bhi wajah ke saath, aur owner ko alert</li><li>Discount ki limit owner set karta hai</li><li>Roz subah poore din ka hisaab owner ko</li><li>Fees khatam, to face machine pe entry band (jaldi aa raha hai)</li></ul>
+      <p style="font-size:9.5pt;margin-top:2mm"><b>Saath mein:</b> gym ki website (plans, BMI, diet), A4 stand, review cards.</p></div>
+  </div>
+  <div class="say"><b>Bolo aise:</b> "Sir, aap gym mein nahi hote, to pata kaise chalta hai kitni fees aayi? Is software mein har rupaye ka message aapke phone pe aata hai. Staff chaah ke bhi chhupa nahi sakta."</div>
+  <div class="tip">Software sirf gym ka nahi. Salon, coaching centre, clinic, dukaan ke liye bhi bana sakte hain (members, fees, staff, alerts). Pehle demo dikhao, phir Sir se baat karwao.</div>
+</section>
+
+<!-- 8 WEBSITE + 9 MORE -->
+<section class="pg" data-n="11">
+  <div class="top"><div class="num">8</div><div><h1>Website, aur baaki cheezein</h1><p>Website har business ka "online ghar" hai. Baaki chhoti cheezein saath mein bik jaati hain.</p></div></div>
+  <div class="cols">
+    <div class="phones"><figure><img class="phone" src="shots/rhino-site.png" style="max-height:120mm;object-fit:cover;object-position:top"><figcaption>Asli kaam: Rhino's Gym ki 3D website</figcaption></figure><figure><img class="phone" src="shots/card.png" style="max-height:120mm;object-fit:cover;object-position:top"><figcaption>Digital visiting card</figcaption></figure></div>
+    <div><h2 style="margin-top:0"><i>🌐</i>Website</h2>
+      <ul><li>Phone pe sundar chalti hai, animation ke saath</li><li>Business ke photos, plans, rates, location, WhatsApp button</li><li>Google pe dhoondhne pe dikhti hai</li><li>Gym ke liye: BMI, calorie, diet jaise tools bhi</li></ul>
+      <div class="qrw" style="margin-top:2mm"><div class="q" data-u="https://growwithinfinity.github.io/rhino/"></div><div><b>Asli website dikhao</b>Rhino's Gym<br>growwithinfinity.github.io/rhino</div></div></div>
+  </div>
+  <h2><i>➕</i>Aur kya de sakte hain</h2>
+  <table><tr><th style="width:28%">Cheez</th><th>Kya hai</th><th style="width:24%">Kisko</th></tr>
+    <tr><td><b>Digital visiting card</b></td><td>Card tap karo, number seedha phone mein save. Call, WhatsApp, location, website ek jagah.</td><td>Owner, doctor, agent, property dealer</td></tr>
+    <tr><td><b>UPI QR stand</b></td><td>Business ke naam wala sundar payment QR.</td><td>Har dukaan</td></tr>
+    <tr><td><b>Smart Silver Card</b></td><td>Premium metal jaisa card, saare links ek saath.</td><td>Bade owners, showroom</td></tr>
+    <tr><td><b>Stamp card</b></td><td>5 visit = 1 free. Customer baar baar aata hai.</td><td>Café, salon, juice shop</td></tr>
+    <tr><td><b>WhatsApp auto reply</b></td><td>Customer ka message aaye to turant jawab, catalogue, timings.</td><td>Har business</td></tr>
+    <tr><td><b>Kuch bhi technical</b></td><td>Koi bhi problem ho, hum bana dete hain. Note karo aur Sir ko bhejo.</td><td>Sab</td></tr></table>
+</section>
+
+<!-- TARGET TABLE -->
+<section class="pg" data-n="12">
+  <div class="top"><div class="num">🎯</div><div><h1>Kis dukaan pe kya bechein</h1><p>Sales wale bhai ke liye. Dukaan dekho, table dekho, wahi pehle dikhao.</p></div></div>
+  <table>
+    <tr><th style="width:22%">Dukaan</th><th style="width:33%">Pehle ye dikhao</th><th>Pehli line</th></tr>
+    <tr><td><b>Restaurant, café, dhaba</b></td><td>Table card (menu + review), phir ordering system</td><td>"Sir, table se hi order kitchen jaaye, aur Google pe reviews badhein?"</td></tr>
+    <tr><td><b>Hotel, guest house</b></td><td>Hotel room system, reception stand</td><td>"Sir, kamre ka menu folder hata ke ek card lagaayein?"</td></tr>
+    <tr><td><b>Gym</b></td><td>Gym software + stand</td><td>"Sir, gym ki har fees ka message aapke phone pe aaye?"</td></tr>
+    <tr><td><b>Salon, parlour, spa</b></td><td>A4 stand (review, Instagram, booking, pay) + stamp card</td><td>"Ma'am, Instagram followers aur reviews badhaane ka aasaan tareeka hai."</td></tr>
+    <tr><td><b>Clinic, doctor, dentist</b></td><td>Review stand + visiting card + appointment link</td><td>"Doctor sahab, naye patient Google reviews dekh ke aate hain."</td></tr>
+    <tr><td><b>Kapde, jewellery, showroom</b></td><td>Review + Instagram stand, Smart card</td><td>"Sir, jo customer khush ho ke jaata hai, wo review kyon nahi deta?"</td></tr>
+    <tr><td><b>Sweet shop, bakery</b></td><td>Review + payment card, digital menu</td><td>"Sir, rate list ek QR pe, aur payment bhi."</td></tr>
+    <tr><td><b>Coaching, school</b></td><td>Link page + website</td><td>"Sir, admission ke time parents website dekhte hain."</td></tr>
+    <tr><td><b>Property dealer, agent</b></td><td>Digital visiting card</td><td>"Sir, aapka number ek tap mein client ke phone mein save."</td></tr>
+    <tr><td><b>Hospital, bada hotel group</b></td><td>Sir se milwao (bada kaam)</td><td>"Sir, hamare owner aapse milke poora plan dikhayenge."</td></tr>
+  </table>
+  <div class="tip"><b>Best time:</b> dopahar 11–1 aur 3–5 baje. Lunch/dinner rush mein restaurant mat jao. Shaam 7 ke baad dukaan wale busy hote hain.</div>
+</section>
+
+<!-- VISIT STEPS -->
+<section class="pg" data-n="13">
+  <div class="top"><div class="num">🚶</div><div><h1>Dukaan pe visit kaise karein</h1><p>Har visit mein yahi 7 kadam. 5–10 minute ka kaam.</p></div></div>
+  <div class="steps">
+    <div class="step"><div><b>Taiyaari (ghar se)</b>Phone charge, internet on. Bag mein: sample card, sample stand, ye catalogue, visiting card. Demo links phone pe khule rakho (page 17).</div></div>
+    <div class="step"><div><b>Owner se milo</b>"Namaste sir, main Infinity Technologies se aaya hoon, Amritsar se. 2 minute milenge?" Owner nahi hai to manager ka naam aur owner ka number lo.</div></div>
+    <div class="step"><div><b>Problem poochho (pehle bolo mat, suno)</b>"Sir, Google pe aapke kitne reviews hain?" "Menu ka rate badalna padta hai?" "Fees ka hisaab kaun rakhta hai?" Jo dukh bataayein, wahi product dikhana hai.</div></div>
+    <div class="step"><div><b>Unke phone pe demo</b>Sample card <b>unke apne phone</b> pe tap karwao. Jab apne phone pe page khulta hai, tabhi bharosa aata hai. Sirf ek product dikhao, saare nahi.</div></div>
+    <div class="step"><div><b>Asli kaam dikhao</b>"Ranjit Avenue mein Rhino's Gym mein ye laga hai." Photo dikhao. Log dusron ka kaam dekh ke maante hain.</div></div>
+    <div class="step"><div><b>Aage badho</b>Pasand aaya to: "Sir, aapka design banwa ke dikhaata hoon, free mein." Naam, number, Instagram, Google listing note karo (page 16). Rate poochhein to: "Sir, owner aapko aaj hi WhatsApp pe exact rate bhejenge."</div></div>
+    <div class="step"><div><b>Report aur follow-up</b>Wahin se Sir ko WhatsApp: dukaan ka naam, number, kya pasand aaya. 2 din baad phone/visit. Mana kiya to bhi catalogue chhod ke aao.</div></div>
+  </div>
+  <div class="warn"><b>Kabhi mat karo:</b> rate khud mat batao. Jhoothi baat mat bolo ("sab log le rahe hain"). Bahas mat karo. Bina poochhe customer ka phone mat lo.</div>
+</section>
+
+<!-- SCRIPT -->
+<section class="pg" data-n="14">
+  <div class="top"><div class="num">🗣️</div><div><h1>Bolne ki script</h1><p>Ratna nahi hai. Apne shabdon mein bolo, bas ye baatein aani chahiye.</p></div></div>
+  <h2><i>⏱️</i>30 second wali baat (har dukaan pe)</h2>
+  <div class="say">"Namaste sir. Main Infinity Technologies se hoon, Amritsar ki company. Hum dukaan ke liye smart cards aur stands banate hain. Customer bas phone tap karta hai, aur aapka Google review, Instagram, menu ya payment khul jaata hai. Ek baar apne phone pe try karke dekhiye." <i>(card aage karo)</i></div>
+  <div class="cols">
+    <div><h2><i>🍽️</i>Restaurant / café</h2>
+      <div class="say" style="font-size:9.8pt">"Sir, khaana khaane ke baad customer khush hota hai, par review nahi deta, kyonki Google dhoondhna padta hai. Table pe ye card ho, to ek tap mein review. Aur isi se menu dekh ke order bhi kar sakte hain, seedha kitchen mein."</div>
+      <h2><i>🏋️</i>Gym</h2>
+      <div class="say" style="font-size:9.8pt">"Sir, aap har waqt gym mein nahi reh sakte. Hamare software mein jitni bhi fees aaye, uska message seedha aapke phone pe aata hai. Receipt koi badal nahi sakta. Rhino's Gym mein chal raha hai, dikhaun?"</div></div>
+    <div><h2><i>🏨</i>Hotel</h2>
+      <div class="say" style="font-size:9.8pt">"Sir, kamre mein jo menu folder aur number list hai, uski jagah ek card. Guest phone se khaana, towel, cab, Wi-Fi sab mangwa le. Reception pe phone kam, room service zyada, aur checkout pe review."</div>
+      <h2><i>💇</i>Salon / dukaan / clinic</h2>
+      <div class="say" style="font-size:9.8pt">"Ma'am, naye customer pehle Google reviews aur Instagram dekhte hain. Counter pe ye stand rakh do. Billing ke time customer free hota hai, ek tap mein review bhi, follow bhi, payment bhi."</div></div>
+  </div>
+  <h2><i>📱</i>Demo dikhane ka sahi tareeka</h2>
+  <div class="cols"><div class="box" style="font-size:9.8pt"><b>1.</b> Sample card owner ke haath mein do.<br><b>2.</b> "Apna phone card ke paas laiye."<br><b>3.</b> Page khule to chup raho, unhe khud dekhne do.<br><b>4.</b> Phir poochho: "Aapke customers ke liye kaisa rahega?"</div>
+  <div class="box" style="font-size:9.8pt"><b>Tap nahi hua to:</b> "Sir, QR scan kar lijiye." Ghabrao mat.<br><b>Internet slow ho:</b> pehle se khula demo dikhao.<br><b>Owner busy ho:</b> catalogue chhodo, 2 din baad aao.</div></div>
+  <h2><i>🤝</i>Baat khatam kaise karein</h2>
+  <div class="say">"Sir, main aapke business ka design bana ke kal WhatsApp karta hoon, free mein. Pasand aaye to hi aage badhenge. Aapka WhatsApp number de dijiye."</div>
+</section>
+
+<!-- OBJECTIONS -->
+<section class="pg" data-n="15">
+  <div class="top"><div class="num">💬</div><div><h1>Customer ke sawal, hamare jawab</h1><p>Ye sawal 10 mein se 8 log poochhte hain. Shaanti se, muskura ke jawab do.</p></div></div>
+  <table>
+    <tr><th style="width:34%">Customer bolta hai</th><th>Hum bolte hain</th></tr>
+    <tr><td>"Kitne ka hai?"</td><td>"Sir, kitne card/stand chahiye aur kya kya kaam, us hisaab se banta hai. Owner aapko aaj hi WhatsApp pe exact rate bhejenge."</td></tr>
+    <tr><td>"QR to free mein ban jaata hai."</td><td>"Bilkul sir. Par free QR ka link badal nahi sakte, design nahi hota, tap nahi hota. Hamare card ka link kabhi bhi badal do, card wahi rahega. Aur hum lagwa ke, test karke dete hain."</td></tr>
+    <tr><td>"Customer review nahi dete."</td><td>"Isiliye to sir. Wo dene chahte hain, par Google dhoondhna mushkil hai. Card se 5 second mein ho jaata hai."</td></tr>
+    <tr><td>"Bura review aa gaya to?"</td><td>"Sir, page pe 'owner ko seedha batao' ka option bhi hai. Naaraz customer pehle aapko bata deta hai, aap baat sambhaal lete ho."</td></tr>
+    <tr><td>"iPhone pe chalega?"</td><td>"Haan sir, iPhone XR aur naye pe tap chalta hai. Aur QR har phone pe." <i>(try karwa do)</i></td></tr>
+    <tr><td>"Card kharab/gum ho gaya to?"</td><td>"Naya card de denge, wahi link. Aapka kuch nahi badlega."</td></tr>
+    <tr><td>"Humari website pehle se hai."</td><td>"Bahut achha sir. Hum wahi link card pe daal denge. Aur agar purani hai ya phone pe theek nahi chalti, to ek baar hamari dekh lo." <i>(Rhino ki dikhao)</i></td></tr>
+    <tr><td>"Soch ke bataunga."</td><td>"Zaroor sir. Main aapka free design bana ke bhejta hoon, dekh ke batana. Number de dijiye." <i>(2 din baad phone)</i></td></tr>
+    <tr><td>"Pehle kahin laga hai?"</td><td>"Haan sir, Ranjit Avenue mein Rhino's Gym, aur Elgin hotels ke liye bhi kaam kiya hai." <i>(photo/demo dikhao)</i></td></tr>
+    <tr><td>"Saal baad kya?"</td><td>"Pehle saal ki service saath mein hai. Phir chhoti si renewal fees, owner batayenge. Renew nahi kiya to card band ho jaata hai, kabhi bhi chalu karwa sakte ho."</td></tr>
+    <tr><td>"Staff ko samajh nahi aayega."</td><td>"Sir, hum khud aake sikhaate hain. Hindi/Punjabi mein video bhi dete hain."</td></tr>
+  </table>
+  <div class="tip">Jo sawal ka jawab na pata ho: <b>"Sir, ye main owner se confirm karke batata hoon."</b> Kabhi andaaze se mat bolo.</div>
+</section>
+
+<!-- ORDER CHECKLIST -->
+<section class="pg" data-n="16">
+  <div class="top"><div class="num">📝</div><div><h1>Order lete waqt kya likhna hai</h1><p>Customer haan bole to ye sab note karo. Photo khinch ke Sir ko WhatsApp karo.</p></div></div>
+  <div class="cols">
+    <div class="box"><h2 style="margin-top:0"><i>🏪</i>Business ki details</h2>
+      <ul><li>Business ka naam (spelling theek se)</li><li>Owner ka naam aur WhatsApp number</li><li>Address / area</li><li>GST number (agar bill GST wala chahiye)</li><li>Logo (photo ya Instagram se)</li><li>Pasand ka rang</li></ul></div>
+    <div class="box"><h2 style="margin-top:0"><i>🔗</i>Links / jaankari</h2>
+      <ul><li>Google pe business ka naam (review link hum nikaal lenge)</li><li>Instagram ID (@…)</li><li>UPI ID ya payment QR ki photo</li><li>Menu ki photo / rate list</li><li>Website (agar hai)</li><li>Wi-Fi naam aur password (all-in-one ke liye)</li></ul></div>
+  </div>
+  <div class="box" style="margin-top:5mm"><h2 style="margin-top:0"><i>📦</i>Kya chahiye</h2>
+    <table><tr><th>Product</th><th>Kitne</th><th>Kaunse kaam (card max 3, stand max 4)</th></tr>
+      <tr><td>NFC card</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>A4 stand</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>All-in-one</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Menu / ordering / software / website</td><td>&nbsp;</td><td>&nbsp;</td></tr></table></div>
+  <h2><i>✅</i>Order ke baad kya hota hai</h2>
+  <div style="display:flex;gap:2mm;align-items:center;font-size:9pt;text-align:center">
+    <div class="box" style="flex:1;padding:3mm">1<br><b>Advance</b><br>Sir batayenge</div>→<div class="box" style="flex:1;padding:3mm">2<br><b>Design</b><br>customer ko WhatsApp</div>→<div class="box" style="flex:1;padding:3mm">3<br><b>Haan</b><br>customer approve kare</div>→<div class="box" style="flex:1;padding:3mm">4<br><b>Print + chip</b><br>2–4 din</div>→<div class="box" style="flex:1;padding:3mm">5<br><b>Lagao + test</b><br>bill, baaki paisa</div></div>
+  <div class="warn"><b>Paisa:</b> advance aur baaki payment sirf company ke UPI/bank mein, ya Sir ke haath. Har payment ka bill (invoice) company deti hai.</div>
+</section>
+
+<!-- DAILY + DEMO LINKS -->
+<section class="pg" data-n="17">
+  <div class="top"><div class="num">📲</div><div><h1>Demo links aur roz ka report</h1><p>Ye QR apne phone se scan karke rakh lo. Customer ko dikhane ke liye.</p></div></div>
+  <div class="c3">
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/aio-demo/"></div><b>All-in-one</b>café page</div>
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/order-demo/tables.html"></div><b>Table ordering</b>+ kitchen (PIN 1234)</div>
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/hotel-demo/?room=204"></div><b>Hotel room</b>room 204</div>
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/card-demo/"></div><b>Visiting card</b>digital</div>
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/review-demo/"></div><b>Review page</b>stars + feedback</div>
+    <div class="qrw" style="flex-direction:column;text-align:center"><div class="q" style="width:30mm;height:30mm" data-u="https://growwithinfinity.github.io/rhino/"></div><b>Rhino's Gym</b>asli website</div>
+  </div>
+  <p style="font-size:8.5pt;color:var(--mut);margin-top:2mm">Saare demo "sample" business ke hain. Customer ko bolo: "Ye sample hai, aapka aapke naam aur photo ke saath banega." Gym software ka demo Sir dikhayenge.</p>
+  <h2><i>📊</i>Roz shaam Sir ko ye message bhejo</h2>
+  <div class="box" style="font-family:monospace;font-size:9.5pt;line-height:1.6;white-space:pre-line">Aaj ka report – (tareekh)
+Dukaan gaye: __
+Owner se baat hui: __
+Demo dikhaya: __
+Interested (naam + number): __
+Order mile: __
+Kal follow-up: __
+Koi sawal jiska jawab nahi pata tha: __</div>
+  <div class="cols" style="margin-top:4mm">
+    <div class="tip"><b>Karo:</b> saaf kapde, muskurahat, pehle suno. Har din kam se kam 15 dukaan. Har jagah catalogue chhodo.</div>
+    <div class="warn"><b>Mat karo:</b> rate mat batao, jhooth mat bolo, customer ka data kisi ko mat do, kisi ki dukaan ke andar bina poochhe photo mat lo.</div>
+  </div>
+</section>
+
+<script src="qrcode.js"></script>
+<script>
+document.querySelectorAll(".q[data-u]").forEach(e=>{const q=qrcode(0,"M");q.addData(e.dataset.u);q.make();e.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});});
+</script>
+</body></html>
