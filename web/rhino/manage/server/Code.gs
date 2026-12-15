@@ -130,6 +130,19 @@ function queueMembers_(recs, olds, now) {
   });
   if (q.length) upsertMany_("devq", q, now);
 }
+/* Staff (managers, trainers, front desk) go to the machine by their "Face-machine ID". Staff who leave are removed from the machine. */
+function queueStaff_(recs, olds, now) {
+  var d = kvGet_("device") || {}; if (!d.key || d.sync === false) return;
+  var q = [];
+  recs.forEach(function (x, i) { var o = olds[i], pin = String(x.deviceId || "").replace(/^0+/, ""), opin = o ? String(o.deviceId || "").replace(/^0+/, "") : "";
+    if (o && opin && opin !== pin) q.push({ id: "s" + opin, line: "DATA DELETE USERINFO PIN=" + opin, cid: 0, sent: 0, done: 0 });   // machine ID changed: remove the old one
+    if (!/^\d{1,9}$/.test(pin)) return;
+    if (x.active === false) { if (!o || o.active !== false) q.push({ id: "s" + pin, line: "DATA DELETE USERINFO PIN=" + pin, cid: 0, sent: 0, done: 0 }); return; }
+    if (o && o.active !== false && opin === pin && devName_(o.name) === devName_(x.name)) return;
+    q.push({ id: "s" + pin, line: "DATA UPDATE USERINFO PIN=" + pin + "\tName=" + devName_(x.name) + "\tPri=0", cid: 0, sent: 0, done: 0 });
+  });
+  if (q.length) upsertMany_("devq", q, now);
+}
 function deviceCmds_(r) {
   var d = kvGet_("device") || {}; if (!d.key || String(r.key) !== String(d.key)) throw new Error("Bad machine key");
   var s = sheet_("devq"), n = s.getLastRow(); if (n < 2) return { ok: true, lines: [] };
@@ -272,7 +285,8 @@ function push_(u, ops, kv) {
         keep.push(rec);
       });
       if (keep.length) { var olds = keep.map(function (r) { return existing[r.id] ? existing[r.id].rec : null; }); upsertMany_(col, keep, now, existing);
-        if (col === "members") try { queueMembers_(keep, olds, now); } catch (e) { Logger.log("machine queue failed: " + e); } keep.forEach(function (r, i) { events.push({ col: col, rec: r, old: olds[i] }); }); }
+        if (col === "members") try { queueMembers_(keep, olds, now); } catch (e) { Logger.log("machine queue failed: " + e); }
+        if (col === "staff") try { queueStaff_(keep, olds, now); } catch (e) { Logger.log("machine queue failed: " + e); } keep.forEach(function (r, i) { events.push({ col: col, rec: r, old: olds[i] }); }); }
     });
     if (owner) KV.forEach(function (k) {
       if (kv[k] === undefined) return; var v = kv[k];
