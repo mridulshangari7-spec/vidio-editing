@@ -31,6 +31,23 @@ async function forward(env, sn, logs){
   const r = await fetch(env.GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "device", key: env.DEVICE_KEY, sn, logs }) });
   const j = await r.json().catch(() => ({})); if (!j.ok) throw new Error(j.error || "Apps Script error " + r.status); return j;
 }
+async function gas(env, body){
+  const r = await fetch(env.GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ key: env.DEVICE_KEY, ...body }) });
+  return r.json().catch(() => ({}));
+}
+/* Portal → machine: new members, name changes, valid-till dates. Asks the portal at most once a minute when nothing is waiting. */
+async function commands(env, sn){
+  const ck = new Request("https://relay.local/idle/" + encodeURIComponent(sn || "x"));
+  if (await caches.default.match(ck)) return "OK";
+  const j = await gas(env, { action: "deviceCmds", sn });
+  const lines = (j && j.ok && j.lines) || [];
+  if (!lines.length) { await caches.default.put(ck, new Response("1", { headers: { "Cache-Control": "max-age=60" } })); return "OK"; }
+  console.log("to machine:", lines.length, lines[0]);
+  return lines.join("\n") + "\n";
+}
+function parseAcks(body){
+  return body.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const o = {}; l.split("&").forEach(kv => { const i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); return { id: o.ID, ret: o.Return, cmd: o.CMD }; }).filter(a => a.id);
+}
 export default {
   async fetch(req, env){
     const url = new URL(req.url), sn = url.searchParams.get("SN") || "", p = url.pathname.replace(/\/+$/, "").replace(/\.aspx$/i, "");   // some eSSL models add .aspx
@@ -40,8 +57,8 @@ export default {
     if (p.endsWith("/iclock/registry")) return OK("RegistryCode=RHINOS01");
     if (p.endsWith("/iclock/cdata") && req.method === "GET") return OK(options(sn));
     if (p.endsWith("/iclock/push")) return OK(options(sn));
-    if (p.endsWith("/iclock/getrequest")) return OK("OK");
-    if (p.endsWith("/iclock/devicecmd")) return OK("OK");
+    if (p.endsWith("/iclock/getrequest")) { try { return OK(await commands(env, sn)); } catch (e) { console.log("commands failed", e.message); return OK("OK"); } }
+    if (p.endsWith("/iclock/devicecmd")) { const acks = parseAcks(body); console.log("machine replied:", JSON.stringify(acks)); if (acks.length) { try { await gas(env, { action: "deviceAck", sn, acks }); } catch (e) {} } return OK("OK"); }
     if (p.endsWith("/iclock/ping")) return OK("OK");
     if (p.endsWith("/iclock/cdata") && req.method === "POST") {
       const table = (url.searchParams.get("table") || "").toUpperCase();

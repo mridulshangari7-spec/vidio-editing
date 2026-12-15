@@ -1396,11 +1396,26 @@ function machineCard(){ const d = S.device || {};
   return `<div class="card" style="margin-top:14px"><h3>Face / fingerprint machine <small>${d.seen ? "connected" : d.key ? "waiting for the first punch" : "not connected"}</small></h3>
     ${d.key ? `<div class="mrow"><span>Last punch received</span><b>${d.seen ? new Date(d.seen).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—"}</b></div>
       ${d.sn ? `<div class="mrow"><span>Machine serial no.</span><b>${esc(d.sn)}</b></div>` : ""}
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--hair)"><b style="font-size:14px">Portal → machine</b>
+        <p style="color:var(--soft);font-size:13px;margin:4px 0 8px">New members and name changes go to the machine by themselves (ID + name). The member then scans their face at the machine once: Menu → User → find the ID → Face.</p>
+        <label class="chk2"><input type="checkbox" id="dvSync" ${d.sync === false ? "" : "checked"}> Send new members and names to the machine</label>
+        <label class="chk2"><input type="checkbox" id="dvBlock" ${d.block ? "checked" : ""}> Stop members at the machine after their fee ends</label>
+        <label class="f" style="max-width:240px">Extra days allowed after the end date<input id="dvGrace" inputmode="numeric" value="${+d.grace || 0}"></label>
+        ${d.lastSync ? `<div class="mrow"><span>Last reply from machine</span><b>${new Date(d.lastSync.ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${d.lastSync.ok} done${d.lastSync.bad ? ` · ${d.lastSync.bad} failed (code ${esc(d.lastSync.ret)})` : ""}</b></div>` : ""}
+        <div class="mrow"><span>Waiting to go to the machine</span><b id="dvQ">—</b></div>
+        <div class="acts" style="margin-top:8px"><button class="btn sm acc" id="dvSave">Save</button>${API ? '<button class="btn sm ghost" id="dvAll">Send all machine users again</button>' : ""}</div></div>
       ${(d.unknown || []).length ? `<div class="al warn"><i>?</i><div><b>Machine IDs not found in members or staff</b><span>${d.unknown.map(esc).join(", ")}. Give staff their machine ID in Staff → edit.</span></div></div>` : ""}
       <p style="color:var(--soft);font-size:13px;margin-top:8px">Members are matched by their member ID (same as on the machine). Staff are matched by the “Face-machine ID” in their staff profile.</p>
       <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Setup key (for Infinity)</summary><code style="user-select:all;font-size:13px;word-break:break-all">${esc(d.key)}</code></details>`
     : `<p style="color:var(--soft);font-size:13.5px">Connect the eSSL machine so member check-ins and staff in/out times come in by themselves.</p><button class="btn acc sm" id="devOn">Turn on machine connection</button>`}</div>`; }
-function bindMachine(){ if ($("devOn")) $("devOn").onclick = () => { S.device = { key: [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("") }; log("Machine connection turned on", ""); save(); settings(); }; }
+function bindMachine(){ const d = S.device || {};
+  if ($("dvSave")) $("dvSave").onclick = () => { const was = !!d.block; Object.assign(d, { sync: $("dvSync").checked, block: $("dvBlock").checked, grace: Math.max(0, Math.min(60, +$("dvGrace").value || 0)) }); S.device = d;
+    log("Machine settings changed", `names ${d.sync ? "on" : "off"} · stop after fee ends ${d.block ? "on" : "off"} · ${d.grace} extra days`); save(); toast("Saved");
+    if (API && d.block !== was) toast("Saved. Tap “Send all machine users again” so the machine gets the end dates."); };
+  if (API && $("dvQ")) api("machineQueue").then(j => { if (j.ok && $("dvQ")) $("dvQ").textContent = `${j.waiting} waiting · ${j.done} sent${j.failed ? ` · ${j.failed} failed` : ""}`; }).catch(() => {});
+  if ($("dvAll")) $("dvAll").onclick = async () => { if (!confirm("Send every member who has used the machine again (names and end dates)?")) return; await flush();
+    try { const j = await api("machineResync", { which: "used" }); toast(j.ok ? `${j.queued} members will go to the machine in the next few minutes` : (j.error || "Failed")); } catch (e) { toast("No internet"); } };
+if ($("devOn")) $("devOn").onclick = () => { S.device = { key: [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("") }; log("Machine connection turned on", ""); save(); settings(); }; }
 function notifyCard(){ const n = S.notify = S.notify || {}; if (!n.topic) { n.topic = "rhinos-" + Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8); save(); }
   return `<div class="card" style="margin-top:14px"><h3>📲 Phone notifications <small>${n.off ? "off" : "on"}</small></h3>
     <p style="color:var(--soft);font-size:13.5px">Every important thing pops up on the owner's phone instantly, even when this app is closed. Free, no monthly cost.</p>

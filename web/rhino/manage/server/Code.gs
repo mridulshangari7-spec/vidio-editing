@@ -57,6 +57,8 @@ function handle_(r) {
     case "request": return request_(r.req);
     case "queueAdd": return queueAdd_(r.songId, r.name, r.phone);
     case "device": return device_(r);
+    case "deviceCmds": return deviceCmds_(r);
+    case "deviceAck": return deviceAck_(r);
   }
   var u = auth_(r.token);
   switch (r.action) {
@@ -66,6 +68,8 @@ function handle_(r) {
     case "verifyOwnerPin": return { ok: String(r.pin) === String(kvGet_("settings").ownerPin) };
     case "import": return import_(u, r.data);
     case "fixMachine": if (u.role !== "owner") throw new Error("Owner only"); return fixMachine_();
+    case "machineResync": if (u.role !== "owner") throw new Error("Owner only"); return deviceResync_(r.which);
+    case "machineQueue": if (u.role !== "owner") throw new Error("Owner only"); return deviceQueue_();
     case "tgSetup": if (u.role !== "owner") throw new Error("Owner only"); return tgSetup_(r.bot);
     case "logout": CacheService.getScriptCache().remove("t_" + r.token); return { ok: true };
   }
@@ -97,12 +101,68 @@ function device_(r) {
     if (newV.length) upsertMany_("visits", newV, now);
     var attRecs = Object.keys(att).map(function (k) { return att[k]; }); if (attRecs.length) upsertMany_("staffAtt", attRecs, now);
     var unk = (d.unknown || []).concat(Object.keys(unknown)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(-30);
-    if (logs.length) kvPut_("device", { key: d.key, seen: now, sn: r.sn || d.sn || "", unknown: unk }, now);
+    if (logs.length) kvPut_("device", Object.assign({}, d, { seen: now, sn: r.sn || d.sn || "", unknown: unk }), now);
   } finally { lock.releaseLock(); }
   warn.forEach(function (m) { try { notify_("🚫 " + m.name + " came in · fee not paid", "Membership ended " + m.end + ". Collect the fee at the desk.", { kind: "nopay", priority: 4, tags: "no_entry" }); } catch (e) {} });
   try { notifyEvents_({ role: "device", staffId: "device" }, events); } catch (e) {}
   return { ok: true, visits: newV.length, staff: attRecs.length, unknown: Object.keys(unknown).length };
 }
+
+/* ---------------- portal → machine: names and valid-till dates ----------------
+   When a member is added, renamed or renews, a command is queued in the "devq" sheet.
+   The relay asks for waiting commands when the machine checks in, and reports back the result.
+   The face itself is still scanned at the machine once. */
+function devName_(n) { return String(n || "").replace(/[\t\r\n=]/g, " ").replace(/\s+/g, " ").trim().slice(0, 24); }
+function devEnd_(m, grace) { if (!m.end) return ""; var d = new Date(m.end + "T00:00:00"); d.setDate(d.getDate() + (grace || 0)); return Utilities.formatDate(d, "Asia/Kolkata", "yyyy-MM-dd") + " 23:59:59"; }
+function devLine_(m, d) {
+  var parts = ["PIN=" + String(m.code).replace(/^0+/, ""), "Name=" + devName_(m.name), "Pri=0"];
+  if (d.block) parts.push("StartDatetime=0", "EndDatetime=" + (devEnd_(m, +d.grace || 0) || "0"));
+  return "DATA UPDATE USERINFO " + parts.join("\t");
+}
+function queueMembers_(recs, olds, now) {
+  var d = kvGet_("device") || {}; if (!d.key || d.sync === false) return;
+  var staffIds = {}; readAll_("staff", 0).forEach(function (x) { if (x.deviceId) staffIds[String(x.deviceId).replace(/^0+/, "")] = 1; });
+  var q = [];
+  recs.forEach(function (m, i) { var o = olds[i];
+    if (!m.code || !/^\d{1,9}$/.test(String(m.code)) || m.deleted || staffIds[String(m.code).replace(/^0+/, "")]) return;
+    if (o && devName_(o.name) === devName_(m.name) && String(o.code) === String(m.code) && (!d.block || o.end === m.end)) return;
+    q.push({ id: "u" + String(m.code).replace(/^0+/, ""), memberId: m.id, line: devLine_(m, d), cid: 0, sent: 0, done: 0 });
+  });
+  if (q.length) upsertMany_("devq", q, now);
+}
+function deviceCmds_(r) {
+  var d = kvGet_("device") || {}; if (!d.key || String(r.key) !== String(d.key)) throw new Error("Bad machine key");
+  var s = sheet_("devq"), n = s.getLastRow(); if (n < 2) return { ok: true, lines: [] };
+  var now = Date.now(), rows = s.getRange(2, 1, n - 1, 3).getValues(), out = [], upd = [];
+  for (var i = 0; i < rows.length && out.length < 20; i++) { if (rows[i][0] === "") continue; var c = JSON.parse(rows[i][2]);
+    if (c.done || (c.sent && now - c.sent < 5 * 60000) || (c.tries || 0) >= 5) continue;
+    c.cid = (Math.floor(now / 1000) % 10000000) * 100 + out.length; c.sent = now; c.tries = (c.tries || 0) + 1;
+    out.push("C:" + c.cid + ":" + c.line); upd.push(c); }
+  if (upd.length) upsertMany_("devq", upd, now);
+  return { ok: true, lines: out };
+}
+function deviceAck_(r) {
+  var d = kvGet_("device") || {}; if (!d.key || String(r.key) !== String(d.key)) throw new Error("Bad machine key");
+  var acks = (r.acks || []).filter(function (a) { return a && a.id; }); if (!acks.length) return { ok: true };
+  var idx = indexOf_("devq"), byCid = {}, now = Date.now(), upd = [], bad = 0;
+  Object.keys(idx).forEach(function (k) { var c = idx[k].rec; if (c.cid) byCid[String(c.cid)] = c; });
+  acks.forEach(function (a) { var c = byCid[String(a.id)]; if (!c) return; c.ret = String(a.ret); if (+a.ret >= 0) c.done = now; else bad++; upd.push(c); });
+  if (upd.length) upsertMany_("devq", upd, now, idx);
+  var last = { ts: now, ok: upd.length - bad, bad: bad, ret: acks.map(function (a) { return a.ret; }).slice(0, 5).join(",") };
+  kvPut_("device", Object.assign({}, kvGet_("device"), { lastSync: last }), now);
+  return { ok: true, matched: upd.length };
+}
+/* Owner: send every member who has used the machine (or all active members) again, e.g. after turning on blocking. */
+function deviceResync_(which) {
+  var d = kvGet_("device") || {}; if (!d.key) throw new Error("Machine not connected");
+  var used = {}; readAll_("visits", 0).forEach(function (v) { if (v.by === "device") used[v.memberId] = 1; });
+  var today = day_(0), staffIds = {}; readAll_("staff", 0).forEach(function (x) { if (x.deviceId) staffIds[String(x.deviceId).replace(/^0+/, "")] = 1; });
+  var q = readAll_("members", 0).filter(function (m) { return m.code && /^\d{1,9}$/.test(String(m.code)) && !m.deleted && !staffIds[String(m.code).replace(/^0+/, "")] && (used[m.id] || (which === "active" && m.end >= today)); })
+    .map(function (m) { return { id: "u" + String(m.code).replace(/^0+/, ""), memberId: m.id, line: devLine_(m, d), cid: 0, sent: 0, done: 0 }; });
+  if (q.length) upsertMany_("devq", q, Date.now());
+  return { ok: true, queued: q.length };
+}
+function deviceQueue_() { var w = 0, done = 0, failed = 0; readAll_("devq", 0).forEach(function (c) { if (c.done) done++; else if ((c.tries || 0) >= 5) failed++; else w++; }); return { ok: true, waiting: w, done: done, failed: failed }; }
 
 /* Telegram setup: the owner (and partner) open the bot and press Start, then this saves their chats. */
 function tgSetup_(bot) {
@@ -211,7 +271,8 @@ function push_(u, ops, kv) {
         if (!old && (col === "visits" || col === "expenses" || col === "closings")) rec.by = owner ? (rec.by || "owner") : u.staffId;
         keep.push(rec);
       });
-      if (keep.length) { var olds = keep.map(function (r) { return existing[r.id] ? existing[r.id].rec : null; }); upsertMany_(col, keep, now, existing); keep.forEach(function (r, i) { events.push({ col: col, rec: r, old: olds[i] }); }); }
+      if (keep.length) { var olds = keep.map(function (r) { return existing[r.id] ? existing[r.id].rec : null; }); upsertMany_(col, keep, now, existing);
+        if (col === "members") try { queueMembers_(keep, olds, now); } catch (e) { Logger.log("machine queue failed: " + e); } keep.forEach(function (r, i) { events.push({ col: col, rec: r, old: olds[i] }); }); }
     });
     if (owner) KV.forEach(function (k) {
       if (kv[k] === undefined) return; var v = kv[k];
