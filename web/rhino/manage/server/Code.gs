@@ -47,6 +47,7 @@ function doPost(e) {
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function handle_(r) {
+  KVC_ = null;
   switch (r.action) {
     case "public": return publicInfo_();
     case "lookup": return lookup_(r.phone);
@@ -140,16 +141,18 @@ function login_(role, pin) {
   var key = { owner: "ownerPin", manager: "managerPin", desk: "deskPin" }[role];
   var cache = CacheService.getScriptCache(), fk = "fail_" + role, fails = +(cache.get(fk) || 0);
   if (fails >= 5) return { ok: false, error: "Too many wrong PINs. This login is locked for 15 minutes." };
-  if (!key || String(pin) !== String(st[key])) { Utilities.sleep(800); cache.put(fk, String(fails + 1), 900);
+  var own = null;   // each manager / front desk person can have their own PIN (Staff → Edit → Own login PIN)
+  if (role !== "owner" && key && /^\d{4}$/.test(String(pin))) {
+    var want = role === "manager" ? "Manager" : "Front desk";
+    own = readAll_("staff", 0).filter(function (x) { return x.role === want && x.active !== false && x.pin && String(x.pin) === String(pin); })[0] || null;
+  }
+  if (!key || (!own && String(pin) !== String(st[key]))) { Utilities.sleep(800); cache.put(fk, String(fails + 1), 900);
     if (fails + 1 === 5) try { notify_("🔒 5 wrong PINs: " + role + " login locked", "Someone typed a wrong " + role + " PIN 5 times. Login locked for 15 minutes.", { priority: 5, tags: "lock" }); } catch (e) {}
     return { ok: false, error: "Wrong PIN" }; }
   cache.remove(fk);
   var staffId = "owner", name = "Owner";
-  if (role !== "owner") {
-    var want = role === "manager" ? "Manager" : "Front desk";
-    var s = readAll_("staff", 0).filter(function (x) { return x.role === want && x.active !== false; })[0];
-    staffId = s ? s.id : role; name = s ? s.name : (role === "manager" ? "Manager" : "Front desk");
-  }
+  if (own) { staffId = own.id; name = own.name; }
+  else if (role !== "owner") { staffId = role; name = role === "manager" ? "Manager (shared PIN)" : "Front desk (shared PIN)"; }
   var u = { role: role, staffId: staffId, name: name }, token = Utilities.getUuid();
   CacheService.getScriptCache().put("t_" + token, JSON.stringify(u), 21600);
   appendAudit_(u, "Signed in", name, Date.now());
@@ -188,7 +191,7 @@ function push_(u, ops, kv) {
     Object.keys(byCol).forEach(function (col) {
       if (!owner && !STAFF_COLS[col]) { byCol[col].forEach(function (r) { rejected.push({ col: col, id: r.id, why: "Only the owner can change this" }); }); return; }
       var existing = indexOf_(col), keep = [];
-      var usedNos = col === "payments" ? paymentNos_() : null;
+      var usedNos = null; if (col === "payments") { usedNos = {}; Object.keys(existing).forEach(function (id) { usedNos[existing[id].rec.no] = 1; }); }
       byCol[col].forEach(function (rec) {
         var old = existing[rec.id] ? existing[rec.id].rec : null;
         if (JSON.stringify(rec).length > MAX_CELL) { rejected.push({ col: col, id: rec.id, why: "Too large (screenshot?)" }); return; }
@@ -390,7 +393,15 @@ function sheet_(name) {
 }
 function readAll_(col, since) {
   var s = sheet_(col), n = s.getLastRow(); if (n < 2) return [];
-  return s.getRange(2, 1, n - 1, 3).getValues().filter(function (r) { return r[0] !== "" && +r[1] > since; }).map(function (r) { return JSON.parse(r[2]); });
+  if (since > 0) {   // quick sync: look at the "updated" column only, then read just the rows that changed
+    var ts = s.getRange(2, 2, n - 1, 1).getValues(), hit = [];
+    for (var i = 0; i < ts.length; i++) if (+ts[i][0] > since) hit.push(i + 2);
+    if (!hit.length) return [];
+    if (hit.length <= 40) return hit.map(function (r) { return s.getRange(r, 1, 1, 3).getValues()[0]; }).filter(function (r) { return r[0] !== ""; }).map(function (r) { return JSON.parse(r[2]); });
+    var a = hit[0], b = hit[hit.length - 1];
+    return s.getRange(a, 1, b - a + 1, 3).getValues().filter(function (r) { return r[0] !== "" && +r[1] > since; }).map(function (r) { return JSON.parse(r[2]); });
+  }
+  return s.getRange(2, 1, n - 1, 3).getValues().filter(function (r) { return r[0] !== ""; }).map(function (r) { return JSON.parse(r[2]); });
 }
 function indexOf_(col) {
   var s = sheet_(col), n = s.getLastRow(), idx = {}; if (n < 2) return idx;
@@ -403,12 +414,15 @@ function upsertMany_(col, recs, now, idx) {
     if (idx[r.id]) s.getRange(idx[r.id].row, 1, 1, 3).setValues([row]); else { add.push(row); idx[r.id] = { row: -1, rec: r }; } });
   if (add.length) s.getRange(s.getLastRow() + 1, 1, add.length, 3).setValues(add);
 }
+var KVC_ = null;   // the small settings sheet is read once per request
+function kvRows_() { if (KVC_) return KVC_; KVC_ = {}; var s = sheet_("_kv"), n = s.getLastRow(); if (n < 2) return KVC_;
+  s.getRange(2, 1, n - 1, 3).getValues().forEach(function (r, i) { if (r[0] !== "") KVC_[String(r[0])] = { row: i + 2, ts: +r[1], rec: JSON.parse(r[2]) }; }); return KVC_; }
 function kvGet_(k, since) {
-  var i = indexOf_("_kv")[k]; if (!i) return null;
-  if (since) { var s = sheet_("_kv"); if (+s.getRange(i.row, 2).getValue() <= since) return null; }
+  var i = kvRows_()[k]; if (!i) return null;
+  if (since && i.ts <= since) return null;
   return i.rec.v;
 }
-function kvPut_(k, v, now) { upsertMany_("_kv", [{ id: k, v: v }], now); }
+function kvPut_(k, v, now) { upsertMany_("_kv", [{ id: k, v: v }], now); KVC_ = null; }
 function appendAudit_(u, action, detail, now) { upsertMany_("audit", [{ id: "l" + Utilities.getUuid().slice(0, 12), ts: now, srvTs: now, who: u.name, role: u.role, action: action, detail: detail }], now); }
 function paymentNos_() { var o = {}; readAll_("payments", 0).forEach(function (p) { o[p.no] = 1; }); return o; }
 function nextNo_(used) { var max = 0; Object.keys(used).forEach(function (n) { var m = /^RG-(\d+)$/.exec(n); if (m) max = Math.max(max, +m[1]); }); return "RG-" + String(max + 1).padStart(4, "0"); }

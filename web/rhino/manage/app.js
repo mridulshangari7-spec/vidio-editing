@@ -54,24 +54,39 @@ const emptyState = () => ({ v: 1, demo: false, gym: { name: "Rhino's Gym", phone
 async function api(action, body = {}){
   const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, token: sessionStorage.getItem("rgm_tok"), ...body }) });
   const j = await r.json(); if (j.error === "SESSION_EXPIRED") { endSession(); toast("Please sign in again"); throw new Error(j.error); } return j; }
+/* The sync copy keeps a short fingerprint of each saved record (not the whole record), so the phone's storage never fills up. */
+const hsh = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0, c; i < str.length; i++) { c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };
+const fp = r => hsh(JSON.stringify(r));
+let needFull = false;
 function load(){
-  if (API) { try { S = JSON.parse(localStorage.getItem(LIVE)); snap = JSON.parse(localStorage.getItem(SNAP)) || snap; } catch (e) {} if (!S || !S.v) S = emptyState(); lastPull = S._pulled || 0; return; }
+  if (API) { try { S = JSON.parse(localStorage.getItem(LIVE)); snap = JSON.parse(localStorage.getItem(SNAP)) || snap; } catch (e) {} if (!S || !S.v) S = emptyState(); lastPull = S._pulled || 0;
+    Object.values(snap.c || {}).forEach(o => Object.keys(o).forEach(id => { if (o[id] && o[id].length > 24) o[id] = hsh(o[id]); }));   // old format: whole records
+    Object.keys(snap.kv || {}).forEach(k => { if (snap.kv[k] && snap.kv[k].length > 24) snap.kv[k] = hsh(snap.kv[k]); });
+    if (lastPull && !Object.keys(snap.c || {}).length) { needFull = true; lastPull = 0; }   // sync copy lost: download again instead of re-sending everything
+    return; }
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.v) { S = makeDemo(); save(); } }
 let DV = 0;   // data version: bumps on every change so cached lookups refresh
+function store(){ clearTimeout(store.t); store.t = 0;
+  try { if (API) { localStorage.setItem(SNAP, JSON.stringify(snap)); localStorage.setItem(LIVE, JSON.stringify(S)); } else localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { if (API) { try { localStorage.removeItem(LIVE); } catch (x) {} } else toast("Could not save on this device"); } }
+addEventListener("pagehide", () => { if (store.t) store(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && store.t) store(); });
 function save(noSync){ DV++;
-  try { if (API) { localStorage.setItem(LIVE, JSON.stringify(S)); localStorage.setItem(SNAP, JSON.stringify(snap)); } else localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Could not save on this device"); }
+  clearTimeout(store.t); store.t = setTimeout(store, 300);   // write to the phone's storage once, after a burst of changes
   if (API && !noSync && U) { clearTimeout(save.t); save.t = setTimeout(flush, 400); } }
 function pendingOps(){ return memo("ops", pendingOps0); }
-function pendingOps0(){ const ops = []; SYNC_COLS.forEach(c => { const sc = snap.c[c] || {}; (S[c] || []).forEach(r => { if (r && r.id && sc[r.id] !== JSON.stringify(r)) ops.push({ col: c, rec: r }); }); });
-  const kv = {}; if (isOwner()) SYNC_KV.forEach(k => { if (S[k] !== undefined && snap.kv[k] !== JSON.stringify(S[k])) kv[k] = S[k]; }); return { ops, kv }; }
-function putRec(c, rec){ const a = S[c] = S[c] || [], i = a.findIndex(x => x.id === rec.id); if (i >= 0) a[i] = rec; else a.push(rec); (snap.c[c] = snap.c[c] || {})[rec.id] = JSON.stringify(rec); }
+function pendingOps0(){ const ops = []; SYNC_COLS.forEach(c => { const sc = snap.c[c] || {}; (S[c] || []).forEach(r => { if (r && r.id && sc[r.id] !== fp(r)) ops.push({ col: c, rec: r }); }); });
+  const kv = {}; if (isOwner()) SYNC_KV.forEach(k => { if (S[k] !== undefined && snap.kv[k] !== fp(S[k])) kv[k] = S[k]; }); return { ops, kv }; }
+function putRec(c, rec, at){ const a = S[c] = S[c] || [], i = at ? (at.has(rec.id) ? at.get(rec.id) : -1) : a.findIndex(x => x.id === rec.id); if (i >= 0) a[i] = rec; else { a.push(rec); if (at) at.set(rec.id, a.length - 1); } (snap.c[c] = snap.c[c] || {})[rec.id] = fp(rec); }
 async function flush(){
   if (!API || !U || busy) return; const { ops, kv } = pendingOps(); if (!ops.length && !Object.keys(kv).length) { syncPill(); return; }
   busy = true; syncPill();
   try { const part = ops.slice(0, 80), j = await api("push", { ops: part, kv });
     if (!j.ok) throw new Error(j.error || "Save failed");
-    part.forEach(o => (snap.c[o.col] = snap.c[o.col] || {})[o.rec.id] = JSON.stringify(o.rec));
-    Object.keys(kv).forEach(k => snap.kv[k] = JSON.stringify(kv[k]));
+    part.forEach(o => (snap.c[o.col] = snap.c[o.col] || {})[o.rec.id] = fp(o.rec));
+    Object.keys(kv).forEach(k => snap.kv[k] = fp(kv[k]));
     let redraw = false; (j.fixes || []).forEach(f => { putRec(f.col, f.rec); redraw = true; });
     (j.rejected || []).forEach(x => { if (x.rec) putRec(x.col, x.rec); redraw = true; toast(x.why); });
     syncErr = ""; busy = false; save(true); if (redraw && !document.querySelector(".sheet")) shell();
@@ -82,9 +97,10 @@ async function pull(full){
   if (!API || !U) return; try { const j = await api("pull", { since: full ? 0 : Math.max(0, lastPull - 60000) }); if (!j.ok) throw new Error(j.error);
     const { ops } = pendingOps(), mine = new Set(ops.map(o => o.col + ":" + o.rec.id)); let changed = false;
     if (full) { S = emptyState(); snap = { c: {}, kv: {} }; mine.clear(); changed = true; }
-    Object.entries(j.data || {}).forEach(([c, rows]) => rows.forEach(r => { if (mine.has(c + ":" + r.id)) return; const cur = (S[c] || []).find(x => x.id === r.id); if (!cur || JSON.stringify(cur) !== JSON.stringify(r)) changed = true; putRec(c, r); }));
-    Object.entries(j.kv || {}).forEach(([k, v]) => { if (JSON.stringify(S[k]) !== JSON.stringify(v)) changed = true; S[k] = v; snap.kv[k] = JSON.stringify(v); });
-    lastPull = S._pulled = j.now; syncErr = ""; save(true); syncPill(); notifyNew();
+    Object.entries(j.data || {}).forEach(([c, rows]) => { if (!rows.length) return; const a = S[c] = S[c] || [], at = new Map(a.map((x, i) => [x.id, i]));
+      rows.forEach(r => { if (mine.has(c + ":" + r.id)) return; const i = at.get(r.id); if (i === undefined || JSON.stringify(a[i]) !== JSON.stringify(r)) changed = true; putRec(c, r, at); }); });
+    Object.entries(j.kv || {}).forEach(([k, v]) => { if (JSON.stringify(S[k]) !== JSON.stringify(v)) changed = true; S[k] = v; snap.kv[k] = fp(v); });
+    lastPull = S._pulled = j.now; syncErr = ""; if (changed) save(true); else { clearTimeout(store.t); store.t = setTimeout(store, 300); } syncPill(); if (changed) notifyNew();
     if (changed && !document.querySelector(".sheet") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) shell();
   } catch (e) { if (e.message !== "SESSION_EXPIRED") { syncErr = "offline"; syncPill(); } } }
 function syncPill(){ const el = $("syncpill"); if (!el) return; if (!API) { el.hidden = true; return; }
@@ -98,6 +114,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && U 
 addEventListener("online", () => { if (U && API) flush(); });
 let U = null;   // signed-in user: {role, staffId, name}
 const isOwner = () => U && U.role === "owner";
+const canPrice = () => U && (U.role === "owner" || U.role === "manager");   // owner and managers decide the final price
 const NKIND = { "Fee collected": ["payment", "💰 Fee collected", 3], "Receipt cancelled": ["cancel", "❌ Receipt cancelled", 5], "Cash closed": ["cash", "🧾 Cash counted", 4], "Expense added": ["expense", "💸 Expense", 3],
   "Request added": ["request", "🛠️ New request", 4], "Form approved": ["form", "📝 Form approved", 2], "Salary paid": ["expense", "🧾 Salary paid", 2], "Staff in": ["staff", "🕘 Staff came in", 2] };
 function sendNtfy(title, message, priority){ const n = S.notify || {}; if (!n.topic || n.off) return Promise.resolve(false);
@@ -113,7 +130,7 @@ function ix(){ if (IX && IXV === DV && IXS === S) return IX;
   S.visits.forEach(v => { const c = lastV.get(v.memberId); if (!c || v.date > c) lastV.set(v.memberId, v.date); });
   IX = { mem, pl, st, byMem, paid, lastV, live: lv, memo: {} }; IXV = DV; IXS = S; return IX; }
 const memo = (k, fn) => { const m = ix().memo; return k in m ? m[k] : (m[k] = fn()); };
-const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : (ix().st.get(id) || {}).name || "—";
+const staffName = id => id === "owner" ? "Owner" : id === "device" ? "fingerprint machine" : id === "manager" ? "Manager (shared PIN)" : id === "desk" ? "Front desk (shared PIN)" : (ix().st.get(id) || {}).name || "—";
 const newCode = () => { const nums = S.members.map(m => String(m.code || "")).filter(c => /^\d+$/.test(c)).map(Number); return nums.length ? String(Math.max(...nums) + 1) : "RG" + String(101 + S.members.length).padStart(3, "0"); };
 const member = id => ix().mem.get(id) || { name: "Deleted member", phone: "" };
 const plan = id => ix().pl.get(id) || { name: id, price: 0, months: 1 };
@@ -178,7 +195,7 @@ function login(){
     <div class="seg" id="role"><button data-r="owner" class="on">Owner</button><button data-r="manager">Manager</button><button data-r="desk">Front desk</button></div>
     <input class="pin" id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" aria-label="PIN">
     <button class="btn acc" id="go" style="width:100%;height:48px;margin-top:12px">Sign in</button>
-    <p class="hint">${API ? "Online · data is saved in the gym's own Google Sheet" : "Demo PINs: Owner 0000 · Manager 1111 · Front desk 2222"}</p></div></div>`;
+    <p class="hint">${API ? "Managers and front desk: type your own PIN" : "Demo PINs: Owner 0000 · Manager 1111 · Front desk 2222"}</p></div></div>`;
   let role = "owner";
   $("role").onclick = e => { const b = e.target.closest("button"); if (!b) return; role = b.dataset.r; $("role").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("pin").focus(); };
   const go = async () => { const pin = $("pin").value, st = S.settings;
@@ -187,10 +204,11 @@ function login(){
         sessionStorage.setItem("rgm_tok", j.token); U = j.user; sessionStorage.setItem("rgm_user", JSON.stringify(U));
         app.innerHTML = '<div class="login"><div class="box"><h1>Loading the gym&#39;s data…</h1></div></div>'; await pull(true); startSync(); view = isOwner() ? "dash" : "check"; shell(); }
       catch (e) { toast("No internet. Try again."); } finally { if ($("go")) { $("go").disabled = false; $("go").textContent = "Sign in"; } } return; }
-    const ok = role === "owner" ? pin === st.ownerPin : role === "manager" ? pin === st.managerPin : pin === st.deskPin;
+    const want = role === "manager" ? "Manager" : "Front desk", own = role !== "owner" && /^\d{4}$/.test(pin) && S.staff.find(s => s.role === want && s.active !== false && s.pin === pin);
+    const ok = own || (role === "owner" ? pin === st.ownerPin : role === "manager" ? pin === st.managerPin : pin === st.deskPin);
     if (!ok) { toast("Wrong PIN"); $("pin").value = ""; return; }
-    const sid = role === "owner" ? "owner" : (S.staff.find(s => s.role === (role === "manager" ? "Manager" : "Front desk")) || {}).id || role;
-    U = { role, staffId: sid, name: role === "owner" ? "Owner" : staffName(sid) };
+    const sid = role === "owner" ? "owner" : own ? own.id : role;
+    U = { role, staffId: sid, name: role === "owner" ? "Owner" : own ? own.name : want + " (shared PIN)" };
     sessionStorage.setItem("rgm_user", JSON.stringify(U)); log("Signed in", U.name); save(); view = isOwner() ? "dash" : "check"; shell(); };
   $("go").onclick = go; $("pin").addEventListener("keydown", e => { if (e.key === "Enter") go(); }); $("pin").focus();
 }
@@ -407,7 +425,9 @@ function memberSheet(id){
     <div id="mBen">${benefitsCard(m)}</div>
     <div class="card" style="margin-top:12px"><div class="mrow"><span>Joined</span><b>${fmt(m.joined)}</b></div>${m.dob ? `<div class="mrow"><span>Birthday</span><b>${D(m.dob).toLocaleDateString("en-IN", { day: "numeric", month: "long" })} · age ${ageOf(m.dob)}${nextBday(m.dob) === 0 ? " 🎂 today" : ""}</b></div>` : ""}<div class="mrow"><span>Last visit</span><b>${lastVisit(m.id) ? fmt(lastVisit(m.id)) : "—"}</b></div>${m.goal ? `<div class="mrow"><span>Goal</span><b>${esc(m.goal)}</b></div>` : ""}${m.health ? `<div class="mrow"><span>Health</span><b style="color:var(--bad)">${esc(m.health)}</b></div>` : ""}${m.address ? `<div class="mrow"><span>Address</span><b>${esc(m.address)}</b></div>` : ""}${m.emergency ? `<div class="mrow"><span>Emergency contact</span><b>${esc(m.emergency)}</b></div>` : ""}<div class="mrow"><span>Total paid</span><b class="num">${inr(sum(pays.filter(p => !p.void), p => p.amount))}</b></div>
       <div class="mrow"><span>Visits (last 14 days)</span><b>${vis.filter(v => v.date >= iso(addD(today(), -14))).length}</b></div><div class="mrow"><span>Personal trainer</span><b>${m.trainer ? esc(staffName(m.trainer)) : "—"}</b></div>${m.notes ? `<div class="mrow"><span>Notes</span><b>${esc(m.notes)}</b></div>` : ""}</div>
-    <div class="card" style="margin-top:12px"><h3>Payment history <small>${pays.length} receipts</small></h3>${pays.length ? `<div class="tw"><table><tbody>${pays.map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.date)} · ${esc(staffName(p.by))}</span></td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmtS(p.from)} → ${fmtS(p.to)}</span></td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No payments yet</p>'}</div>
+    <div class="card" style="margin-top:12px"><h3>Payment history <small>${pays.length} receipts</small></h3>${pays.length ? `<div class="tw"><table><tbody>${pays.map(p => `<tr class="click ${p.void ? "void" : ""}" data-p="${p.id}"><td>${esc(p.no)}<br><span style="font-size:12px;color:var(--faint)">${fmt(p.date)} · ${esc(staffName(p.by))}</span></td><td>${esc(plan(p.planId).name)}<br><span style="font-size:12px;color:var(--faint)">${fmt(p.from)} → ${fmt(p.to)}</span></td><td class="r num keep">${p.void ? '<span class="tag bad">Cancelled</span>' : inr(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No payments yet</p>'}</div>
+    ${(m.periods || []).length > 1 ? `<div class="card" style="margin-top:12px"><h3>Old memberships <small>from the old software</small></h3>${m.periods.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))).map(r => `<div class="mrow"><span>${fmt(r[0])} → ${fmt(r[1])}</span><b>${daysBetween(r[0], r[1]) + 1} days</b></div>`).join("")}</div>` : ""}
+    ${vis.length ? `<div class="card" style="margin-top:12px"><h3>Visits <small>${vis.length} in total</small></h3><p style="font-size:13px;color:var(--soft)">First ${fmt(vis.reduce((a, v) => v.date < a ? v.date : a, vis[0].date))} · last ${fmt(lastVisit(m.id))}</p></div>` : ""}
     <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, s.k === "expired" ? `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership ended on ${fmt(m.end)}. Renew today and keep your streak going! 💪` : `Hi ${m.name.split(" ")[0]}, your Rhino's Gym membership is valid till ${fmt(m.end)}. See you at the gym! 💪`)}">${ic("wa")}WhatsApp</a>
       <button class="btn ghost" id="mQR">QR card</button><button class="btn ghost" id="mEdit">Edit</button><button class="btn acc" id="mPay">${s.k === "active" ? "Add payment" : "Renew"}</button></div>`);
   bindCommon(el); $("mPay").onclick = () => { el.remove(); collect(id); }; $("mEdit").onclick = () => { el.remove(); memberForm(id); };
@@ -462,7 +482,8 @@ function collect(memberId, planId){
     <div id="cinc"></div>
     <label class="f" id="ctrw" hidden>Personal trainer<select id="ctr">${S.staff.filter(x => x.role === "Trainer" && x.active !== false).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select></label>
     <div class="two"><label class="f">From<input id="cf" type="date"></label><label class="f">Till<input id="ct" type="date" readonly></label></div>
-    <div class="two"><label class="f">Discount (₹)<input id="cd" inputmode="numeric" value="0"><small>Above ${inr(lim)} needs the owner's PIN</small></label><label class="f">Payment mode<select id="cmode"><option>UPI</option><option>Cash</option><option>Card</option></select></label></div>
+    <div class="two"><label class="f">Discount (₹)<input id="cd" inputmode="numeric" value="0"><small>${canPrice() ? "Or type the final price on the right" : `Above ${inr(lim)} needs the owner's PIN`}</small></label><label class="f">Final price after discount (₹)<input id="cfin" inputmode="numeric"><small>e.g. plan ₹17,000 → type 15000</small></label></div>
+    <label class="f">Payment mode<select id="cmode"><option>UPI</option><option>Cash</option><option>Card</option></select></label>
     <label class="f" id="crw" hidden>Reason for discount<input id="cr" placeholder="e.g. Festival offer, student"></label>
     <label class="f" id="cow" hidden>Owner PIN (discount above ${inr(lim)})<input id="cop" type="password" inputmode="numeric" maxlength="4"></label>
     <label class="f">Note (optional)<input id="cn" placeholder="e.g. UPI ref no."></label>
@@ -482,12 +503,13 @@ function collect(memberId, planId){
       if (ok) { el._up = prev; $("cf").value = prev.from; $("ct").value = iso(planTo(D(prev.from), plan(p.upgrade.to))); $("cinc").innerHTML += `<div class="al ok"><i>⬆</i><div><b>Upgrade: ${esc(plan(prev.planId).name)} → ${esc(plan(p.upgrade.to).name)}</b><span>Bought on ${fmt(prev.date)} (${esc(prev.no)}). New end date ${fmt($("ct").value)}.</span></div></div>`; }
       else { $("csave").disabled = true; $("cinc").innerHTML = `<div class="al bad"><i>!</i><div><b>Upgrade not allowed</b><span>Only for members who bought ${esc(plan(p.upgrade.from).name)} in the last ${p.upgrade.within || 15} days.</span></div></div>`; } }
     const d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
-    $("crw").hidden = !d; $("cow").hidden = !(d > lim && !isOwner());
+    $("crw").hidden = !d; $("cow").hidden = !(d > lim && !canPrice()); if (document.activeElement !== $("cfin")) $("cfin").value = p.price - d;
     $("s1").textContent = inr(p.price); $("s2").textContent = d ? "− " + inr(d) : "—"; $("s3").textContent = inr(p.price - d);
     $("ctrw").hidden = !p.pt || !$("ctr").options.length; if (p.pt && m && m.trainer && [...$("ctr").options].some(o => o.value === m.trainer) && !$("ctr").dataset.touched) $("ctr").value = m.trainer;
     if (!$("cpd").dataset.touched) $("cpd").value = p.price - d;
     const due = (p.price - d) - Math.max(0, +$("cpd").value || 0); $("cdue").innerHTML = due > 0 ? `<b style="color:var(--bad)">Balance due ${inr(due)}</b> – it will show in Pending payments` : "Less than the total? The rest goes to <b>Pending payments</b>."; };
-  ["cm", "cp", "cd"].forEach(i => $(i).addEventListener("input", upd)); $("cpd").addEventListener("input", () => { $("cpd").dataset.touched = 1; upd(); }); $("ctr").addEventListener("input", () => { $("ctr").dataset.touched = 1; });
+  ["cm", "cp", "cd"].forEach(i => $(i).addEventListener("input", upd));
+  $("cfin").addEventListener("input", () => { const p = plan($("cp").value), v = $("cfin").value.replace(/\D/g, ""); if (v === "") return; $("cd").value = Math.max(0, p.price - Math.min(p.price, +v)); upd(); }); $("cpd").addEventListener("input", () => { $("cpd").dataset.touched = 1; upd(); }); $("ctr").addEventListener("input", () => { $("ctr").dataset.touched = 1; });
   $("csh").onchange = e => shrink(e.target.files[0]).then(d => { el._shot = d; toast("Screenshot attached"); });
   $("cmode").onchange = () => $("shw").hidden = $("cmode").value === "Cash"; $("cf").addEventListener("input", () => { $("cf").dataset.touched = 1; upd(); });
   if (memberId) { const m = S.members.find(x => x.id === memberId); if (m && m.plan) $("cp").value = m.plan; }
@@ -497,7 +519,7 @@ function collect(memberId, planId){
     if (!m) return toast("Choose a member");
     const paid = Math.round(+$("cpd").value), total = p.price - d; if (!(paid >= 0) || paid > total) return toast("Paying now must be between ₹0 and " + inr(total));
     if (d && !$("cr").value.trim()) return toast("Write the reason for the discount");
-    if (d > lim && !isOwner()) { const pin = $("cop").value; let ok = false;
+    if (d > lim && !canPrice()) { const pin = $("cop").value; let ok = false;
       if (API) { try { ok = (await api("verifyOwnerPin", { pin })).ok; } catch (e) { return toast("No internet: can't check the owner PIN"); } } else ok = pin === S.settings.ownerPin;
       if (!ok) return toast("Owner PIN needed for this discount"); }
     const pay = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: paid, due: total - paid || undefined,
@@ -514,6 +536,28 @@ function shrink(file){ return new Promise(res => { if (!file) return res(""); co
 function receiptText(p){ const m = member(p.memberId);
   const what = p.kind === "pos" ? `Items: ${(p.items || []).map(i => `${i.name} × ${i.qty}`).join(", ")}` : p.kind === "due" ? `For: balance of receipt ${(S.payments.find(x => x.id === p.dueFor) || {}).no || ""}` : `Plan: ${plan(p.planId).name}\nValid: ${fmt(p.from)} to ${fmt(p.to)}${planLines(benefitPlan(p)).length ? `\nIncludes: ${planLines(benefitPlan(p)).join(", ")}` : ""}`;
   return `*Rhino's Gym: payment receipt*\nReceipt: ${p.no}\nDate: ${fmt(p.date)}\n${p.memberId ? `Member: ${m.name} (${m.code || ""})` : `Customer: ${p.walkin || "Walk-in"}`}\n${what}\nAmount paid: ${inr(p.amount)} (${p.mode})${p.discount ? `\nDiscount: ${inr(p.discount)}` : ""}${p.due ? `\nBalance due: ${inr(dueLeft(p))}` : ""}\nReceived by: ${staffName(p.by)}\n\nIf this does not match what you paid, please call the owner: ${S.gym.phone}`; }
+function printReceipt(p){
+  const m = member(p.memberId), g = S.gym || {}, w = window.open("", "_blank"); if (!w) return toast("Allow pop-ups to print");
+  const row = (k, v, b) => v === "" || v == null ? "" : `<tr><td>${k}</td><td class="${b ? "b" : ""}">${v}</td></tr>`;
+  const what = p.kind === "pos" ? (p.items || []).map(i => row(esc(i.name) + " × " + i.qty, inr(i.qty * i.price))).join("")
+    : p.kind === "due" ? row("For", "Balance of " + esc((S.payments.find(x => x.id === p.dueFor) || {}).no || ""))
+    : row("Plan", esc(plan(p.planId).name)) + row("Valid", `${fmt(p.from)} to ${fmt(p.to)}`) + (planLines(benefitPlan(p)).length ? row("Includes", planLines(benefitPlan(p)).map(esc).join("<br>")) : "");
+  const list = +p.list || (+p.amount + (+p.discount || 0) + (+p.due || 0)), total = list - (+p.discount || 0);
+  w.document.open(); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(p.no)}</title><base href="${location.href}">
+<style>@page{margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:10px;font-size:13px}.r{max-width:78mm;margin:0 auto;position:relative}
+.h{text-align:center;border-bottom:1px dashed #000;padding-bottom:8px}.h img{width:44px;height:44px;border-radius:50%}.h b{display:block;font-size:17px;letter-spacing:.04em;margin-top:4px}.h small{display:block;color:#333;font-size:11px;line-height:1.4}
+.t{text-align:center;font-weight:700;letter-spacing:.12em;margin:8px 0 2px;font-size:12px}.n{text-align:center;font-size:11.5px;color:#333}table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:3px 0;vertical-align:top}td:first-child{color:#444;padding-right:8px;white-space:nowrap}td:last-child{text-align:right}.b{font-weight:700}
+.tot{border-top:1px dashed #000;margin-top:6px;padding-top:4px}.big td{font-size:16px;font-weight:700}.f{border-top:1px dashed #000;margin-top:10px;padding-top:8px;text-align:center;font-size:11px;color:#333;line-height:1.5}
+.st{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);border:3px solid #c00;color:#c00;font-weight:800;font-size:26px;padding:4px 12px;letter-spacing:.1em;opacity:.8}.pb{display:block;margin:14px auto 0;padding:10px 22px;font-size:15px;border-radius:8px;border:0;background:#111;color:#fff}@media print{.pb{display:none}}</style></head><body><div class="r">
+${p.void ? '<div class="st">CANCELLED</div>' : ""}
+<div class="h"><img src="../img/logo.png" alt=""><b>${esc(g.name || "Rhino's Gym")}</b><small>${esc(g.address || "")}${g.phone ? "<br>Ph: " + esc(g.phone) : ""}</small></div>
+<div class="t">PAYMENT RECEIPT</div><div class="n">No. ${esc(p.no)} · ${fmt(p.date)}</div>
+<table>${row(p.memberId ? "Member" : "Customer", p.memberId ? `${esc(m.name)}${m.code ? " (" + esc(m.code) + ")" : ""}` : esc(p.walkin || "Walk-in"), 1)}${p.memberId && m.phone ? row("Phone", esc(m.phone)) : ""}${what}</table>
+<table class="tot">${p.kind === "pos" || p.kind === "due" ? "" : row("Plan price", inr(list))}${p.discount ? row("Discount" + (p.discReason ? " (" + esc(p.discReason) + ")" : ""), "− " + inr(p.discount)) : ""}${p.kind === "pos" || p.kind === "due" ? "" : row("Total", inr(total), 1)}</table>
+<table class="tot"><tr class="big"><td>Paid</td><td>${inr(p.amount)}</td></tr>${row("Mode", esc(p.mode))}${p.due ? row("Balance due", inr(dueLeft(p)), 1) : ""}${row("Received by", esc(staffName(p.by)))}${p.note && !/^Imported/.test(p.note) ? row("Note", esc(p.note)) : ""}</table>
+<div class="f">Thank you! Keep this receipt.<br>Printed ${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+<button class="pb" onclick="print()">Print</button></div><script>onload=()=>setTimeout(()=>print(),350)<\/script></body></html>`); w.document.close();
+  log("Receipt printed", `${p.no} · ${m.name || p.walkin || ""}`); save(); }
 function receiptSheet(id, fresh){
   const p = S.payments.find(x => x.id === id); if (!p) return; const m = member(p.memberId);
   const el = sheet(`<h2>${fresh ? "Payment saved ✓" : "Receipt"}<button class="x" data-x>✕</button></h2>
@@ -521,7 +565,8 @@ function receiptSheet(id, fresh){
       <dl>${p.kind === "pos" ? `<dt>Items</dt><dd>${(p.items || []).map(i => `${esc(i.name)} × ${i.qty} = ${inr(i.qty * i.price)}`).join("<br>")}</dd>` : p.kind === "due" ? `<dt>For</dt><dd>Balance of ${esc((S.payments.find(x => x.id === p.dueFor) || {}).no || "")}</dd>` : `<dt>Plan</dt><dd>${esc(plan(p.planId).name)}</dd><dt>Valid</dt><dd>${fmt(p.from)} → ${fmt(p.to)}</dd>${planLines(benefitPlan(p)).length ? `<dt>Includes</dt><dd>${planLines(benefitPlan(p)).map(esc).join("<br>")}</dd>` : ""}`}${p.due ? `<dt>Balance due</dt><dd style="color:var(--bad);font-weight:600">${inr(dueLeft(p))} of ${inr(p.due)}</dd>` : ""}<dt>Mode</dt><dd>${esc(p.mode)}</dd>${p.discount ? `<dt>Discount</dt><dd>${inr(p.discount)} · ${esc(p.discReason)}</dd>` : ""}<dt>Received by</dt><dd>${esc(staffName(p.by))}</dd>${p.note ? `<dt>Note</dt><dd>${esc(p.note)}</dd>` : ""}${p.shot ? `<dt>Screenshot</dt><dd><a href="${p.shot}" target="_blank"><img src="${p.shot}" alt="Payment screenshot" style="max-width:120px;border-radius:8px;border:1px solid var(--hair)"></a></dd>` : ""}
       ${p.void ? `<dt>Cancelled by</dt><dd>${esc(staffName(p.voidBy))}</dd><dt>Reason</dt><dd>${esc(p.voidReason)}</dd>` : ""}</dl></div>
     ${fresh ? `<p style="margin-top:14px;font-size:13px;color:var(--soft)">Send the receipt to the member now. It has the owner's number, so the member can check that the payment reached the gym.</p>` : ""}
-    <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, receiptText(p))}">${ic("wa")}Send to member</a>${!p.void ? `<button class="btn ghost" id="rv">Cancel receipt</button>` : ""}</div>`);
+    <div class="foot-acts"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(m.phone, receiptText(p))}">${ic("wa")}Send to member</a><button class="btn ghost" id="rpr">${ic("print")}Print</button>${!p.void ? `<button class="btn ghost" id="rv">Cancel receipt</button>` : ""}</div>`);
+  $("rpr").onclick = () => printReceipt(p);
   const rv = $("rv"); if (rv) rv.onclick = () => { const why = prompt("Why are you cancelling this receipt? The owner will see this."); if (!why || !why.trim()) return;
     Object.assign(p, { void: true, voidReason: why.trim(), voidBy: U.staffId, voidAt: TODAY }); log("Receipt cancelled", `${p.no} · ${m.name} · ${inr(p.amount)} · “${why.trim()}”`); save(); el.remove(); toast("Receipt cancelled. The owner can see it."); shell(); };
 }
@@ -917,7 +962,7 @@ function staff(){
     <div class="kpi"><span>Paid this month</span><b class="num">${inr(sum(S.salaryPays.filter(p => p.paidOn.slice(0, 7) === ym), p => p.net))}</b></div>
     <div class="kpi"><span>Advances given</span><b class="num">${inr(sum(S.advances.filter(a => !a.recovered), a => a.amount))}</b><small>cut from next salary</small></div></div>
   <div class="card"><h3>Payouts due <small>pay on the date shown</small></h3>${due.length ? `<div class="tw"><table><thead><tr><th>Staff</th><th>For month</th><th>Pay on</th><th class="r">Salary</th><th class="r">PT commission</th><th class="r">Advance cut</th><th class="r">To pay</th><th></th></tr></thead><tbody>${due.map((x, i) => `<tr><td><div class="person">${avatar(x.s.name)}<div><b>${esc(x.s.name)}</b><span>${esc(x.s.role)}</span></div></div></td><td>${new Date(x.ym + "-01").toLocaleDateString("en-IN", { month: "long" })}</td><td><span class="tag ${x.payOn < TODAY ? "bad" : x.payOn <= iso(addD(today(), 3)) ? "warn" : ""}">${fmtS(x.payOn)}</span></td><td class="r num">${inr(x.base)}</td><td class="r num">${x.comm ? "+" + inr(x.comm) : "—"}</td><td class="r num">${x.adv ? "−" + inr(x.adv) : "—"}</td><td class="r num"><b>${inr(x.net)}</b></td><td class="r"><button class="btn sm ok" data-pay="${i}">Pay</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">All salaries paid ✓</p>'}</div>
-  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Team</h3><div class="tw"><table><thead><tr><th>Name</th><th class="r">Salary</th><th>Pay day</th><th class="r">PT share</th></tr></thead><tbody>${S.staff.map(s => `<tr class="click" data-s="${s.id}"><td><div class="person">${avatar(s.name)}<div><b>${esc(s.name)}</b><span>${esc(s.role)} · ${esc(s.phone)}</span></div></div></td><td class="r num">${inr(s.salary)}</td><td>${s.payDay}${["st", "nd", "rd"][((s.payDay + 90) % 100 - 10) % 10 - 1] || "th"}</td><td class="r">${s.ptShare ? s.ptShare + "%" : "—"}</td></tr>`).join("")}</tbody></table></div></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Team</h3><div class="tw"><table><thead><tr><th>Name</th><th class="r">Salary</th><th>Pay day</th><th class="r">PT share</th></tr></thead><tbody>${S.staff.slice().sort((a, b) => (b.active !== false) - (a.active !== false) || (!!b.pin) - (!!a.pin)).map(s => `<tr class="click ${s.active === false ? "void" : ""}" data-s="${s.id}"><td><div class="person">${avatar(s.name)}<div><b>${esc(s.name)} ${s.pin && s.active !== false ? '<span class="tag ok" title="Has own login">🔑 Login</span>' : ""}</b><span>${esc(s.role)}${s.phone ? " · " + esc(s.phone) : ""}${s.active === false ? " · left" : ""}</span></div></div></td><td class="r num">${inr(s.salary)}</td><td>${s.payDay}${["st", "nd", "rd"][((s.payDay + 90) % 100 - 10) % 10 - 1] || "th"}</td><td class="r">${s.ptShare ? s.ptShare + "%" : "—"}</td></tr>`).join("")}</tbody></table></div></div>
   <div class="card"><h3>Salary paid <small>history</small></h3>${S.salaryPays.length ? `<div class="tw"><table><tbody>${S.salaryPays.slice().sort((a, b) => b.paidOn.localeCompare(a.paidOn)).slice(0, 14).map(p => `<tr><td>${esc(staffName(p.staffId))}<br><span style="font-size:12px;color:var(--faint)">${new Date(p.month + "-01").toLocaleDateString("en-IN", { month: "short", year: "numeric" })} · ${esc(p.mode)}</span></td><td>${fmtS(p.paidOn)}</td><td class="r num">${inr(p.net)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">None yet</p>'}</div></div>`;
   M.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const x = due[+b.dataset.pay]; paySalary(x); });
   M.querySelectorAll("[data-s]").forEach(r => r.onclick = () => staffForm(r.dataset.s));
@@ -944,11 +989,16 @@ function staffForm(id){
     <div class="two"><label class="f">Role<select id="sr">${["Manager", "Front desk", "Trainer", "Housekeeping", "Other"].map(r => `<option ${s?.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></label><label class="f">Phone<input id="sph" inputmode="tel" value="${esc(s?.phone || "")}"></label></div>
     <div class="two"><label class="f">Monthly salary (₹)<input id="ss" inputmode="numeric" value="${s?.salary || ""}"></label><label class="f">Pay day (1–28)<input id="spd" inputmode="numeric" value="${s?.payDay || 1}"></label></div>
     <div class="two"><label class="f">PT commission %<input id="spt" inputmode="numeric" value="${s?.ptShare || 0}"><small>Share of personal-training fees</small></label><label class="f">Joined<input id="sj" type="date" value="${s?.joined || TODAY}"></label></div>
+    <label class="f" id="spinw">Own login PIN (4 digits)<input id="spin" inputmode="numeric" maxlength="4" value="${esc(s?.pin || "")}" placeholder="e.g. 4821" autocomplete="off"><small>This person signs in with this PIN. Every receipt and change shows their name. Leave empty for no login.</small></label>
     <div class="two"><label class="f">Shift starts (for late alerts)<input id="ssh" type="time" value="${esc(s?.shiftIn || "")}"></label><label class="f">Face-machine ID<input id="sdv" inputmode="numeric" value="${esc(s?.deviceId || "")}" placeholder="e.g. 9001"><small>The user ID of this person on the eSSL machine</small></label></div>
     ${s ? `<label class="f"><input type="checkbox" id="sa" ${s.active ? "checked" : ""} style="width:auto;height:auto;display:inline;margin-right:8px">Still working here</label>` : ""}
     <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="ssave">Save</button></div>`);
-  $("ssave").onclick = () => { const o = { name: $("sn").value.trim(), role: $("sr").value, phone: $("sph").value.trim(), salary: +$("ss").value || 0, payDay: Math.min(28, Math.max(1, +$("spd").value || 1)), ptShare: +$("spt").value || 0, joined: $("sj").value, active: s ? $("sa").checked : true, shiftIn: $("ssh").value, deviceId: $("sdv").value.trim() };
-    if (!o.name || !o.salary) return toast("Name and salary are needed");
+  const pw = () => $("spinw").hidden = !/Manager|Front desk/.test($("sr").value); $("sr").onchange = pw; pw();
+  $("ssave").onclick = () => { const o = { name: $("sn").value.trim(), role: $("sr").value, pin: /Manager|Front desk/.test($("sr").value) ? $("spin").value.trim() : "", phone: $("sph").value.trim(), salary: +$("ss").value || 0, payDay: Math.min(28, Math.max(1, +$("spd").value || 1)), ptShare: +$("spt").value || 0, joined: $("sj").value, active: s ? $("sa").checked : true, shiftIn: $("ssh").value, deviceId: $("sdv").value.trim() };
+    if (!o.name) return toast("Name is needed");
+    if (o.pin && !/^\d{4}$/.test(o.pin)) return toast("Login PIN must be 4 digits");
+    if (o.pin && (o.pin === S.settings.ownerPin || S.staff.some(x => x !== s && x.active !== false && x.pin === o.pin))) return toast("This PIN is already used. Choose another.");
+    if (s && (s.pin || "") !== o.pin) log("Login PIN changed", `${o.name}: ${o.pin ? "new PIN set" : "login removed"}`); else if (!s && o.pin) log("Login PIN changed", `${o.name}: new PIN set`);
     if (s) { log("Staff edited", `${s.name}: salary ${inr(s.salary)} → ${inr(o.salary)}`); Object.assign(s, o); } else { S.staff.push({ id: uid("s"), ...o }); log("Staff added", `${o.name}, ${o.role}, ${inr(o.salary)}`); }
     save(); el.remove(); shell(); };
 }
@@ -1032,7 +1082,7 @@ function settings(){
   `<div class="grid g2"><div class="card"><h3>Membership plans <small>only the owner can change prices</small></h3><div class="tw"><table><tbody>${S.plans.map((p, i) => p.active === false ? "" : `<tr><td><input data-pn="${i}" value="${esc(p.name)}" style="border:0;font-weight:600;width:100%;background:none"></td><td class="r" style="width:90px"><input data-pm="${i}" value="${p.months}" inputmode="numeric" style="width:40px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px"> mo</td><td class="r" style="width:120px">₹<input data-pp="${i}" value="${p.price}" inputmode="numeric" style="width:80px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:4px">${p.pt ? `<br><small style="color:var(--soft)"><input data-ps="${i}" value="${p.sessions || 0}" inputmode="numeric" style="width:40px;text-align:right;border:1px solid var(--hair);border-radius:6px;padding:2px"> sessions</small>` : ""}</td></tr>`).join("")}</tbody></table></div>
       <div class="acts" style="margin-top:10px"><button class="btn sm ghost" id="addP">${ic("plus")}Add plan</button><button class="btn sm ghost" id="addPT">+ PT package</button><button class="btn sm acc" id="saveP">Save plans</button></div></div>
     <div class="card"><h3>Security</h3><div class="two"><label class="f">Owner PIN<input id="p0" value="${st.ownerPin}" maxlength="4" inputmode="numeric"></label><label class="f">Manager PIN<input id="p1" value="${st.managerPin}" maxlength="4" inputmode="numeric"></label></div>
-      <div class="two"><label class="f">Front desk PIN<input id="p2" value="${st.deskPin}" maxlength="4" inputmode="numeric"></label><label class="f">Discount limit without owner (₹)<input id="dl" value="${st.discountLimit}" inputmode="numeric"></label></div>
+      <div class="two"><label class="f">Front desk PIN<input id="p2" value="${st.deskPin}" maxlength="4" inputmode="numeric"></label><label class="f">Front desk discount limit (₹)<input id="dl" value="${st.discountLimit}" inputmode="numeric"><small>Managers and the owner can give any discount</small></label></div>
       <button class="btn sm acc" id="saveS" style="margin-top:12px">Save</button></div></div>
   <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Come-back offers <small>sent to members who stop coming</small></h3><label class="f">One offer per line<textarea id="offs" rows="5">${esc((S.offers || []).join("\n"))}</textarea></label><button class="btn sm acc" id="saveO" style="margin-top:10px">Save offers</button></div>
     <div class="card"><h3>Client form & UPI</h3><label class="f">Gym's UPI ID (for the QR on the client form)<input id="upi" value="${esc(S.gym.upi || "")}" placeholder="e.g. rhinosgym@okaxis"><small>Leave empty until the owner gives the real UPI ID</small></label>
@@ -1372,5 +1422,5 @@ function bindNotify(){ const n = S.notify;
 load();
 try { U = JSON.parse(sessionStorage.getItem("rgm_user")); } catch (e) {}
 if (U && API && !sessionStorage.getItem("rgm_tok")) U = null;
-if (U) { view = isOwner() ? "dash" : "check"; shell(); if (API) { startSync(); pull(); flush(); } } else login();
+if (U) { view = isOwner() ? "dash" : "check"; shell(); if (API) { startSync(); if (needFull) pull(true); else { pull(); flush(); } } } else login();
 })();
