@@ -723,7 +723,8 @@ function pt(){
     log("PT session", `${x.m.name} with ${staffName(x.trainer)} (${x.used + 1}${x.total ? "/" + x.total : ""})`); save(); toast("Session saved ✓"); pt(); });
 }
 /* ---------- SHOP / POS (protein, shakes, water…) ---------- */
-const products = () => (S.settings.products || []);
+/* Shop items: kept in settings (owner) and copied to the gym info, which every staff login receives. */
+const products = () => { const a = S.settings.products, b = S.gym && S.gym.products; return (a && a.length ? a : b) || []; };
 const soldOf = pr => sum(S.payments.filter(p => !p.void && p.kind === "pos" && (p.ts || 0) > (pr.stockAt || 0)), p => sum((p.items || []).filter(i => i.pid === pr.id), i => i.qty));
 const stockLeft = pr => pr.stock == null || pr.stock === "" ? null : pr.stock - soldOf(pr);
 let cart = {};
@@ -761,7 +762,7 @@ function productsSheet(){
     if (st === "") { p.stock = null; } else if (+st !== now) { p.stock = +st; p.stockAt = Date.now(); } });
   $("padd").onclick = () => { read(); L.push({ id: uid("pr"), name: "New item", price: 100, stock: null }); save(); el.remove(); productsSheet(); };
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { read(); L[+b.dataset.del].active = false; save(); el.remove(); productsSheet(); });
-  $("psave").onclick = () => { read(); log("Products changed", L.filter(p => p.active !== false).map(p => p.name).join(", ")); save(); el.remove(); toast("Saved ✓"); if (view === "shop") shop(); };
+  $("psave").onclick = () => { read(); S.gym = S.gym || {}; S.gym.products = JSON.parse(JSON.stringify(L)); log("Products changed", L.filter(p => p.active !== false).map(p => p.name).join(", ")); save(); el.remove(); toast("Saved ✓"); if (view === "shop") shop(); };
 }
 
 /* ---------- ENQUIRIES (walk-ins & calls → follow-ups → members) ---------- */
