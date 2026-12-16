@@ -250,7 +250,7 @@ function pull_(u, since) {
   });
   var kv = {};
   KV.forEach(function (k) { var v = kvGet_(k, since); if (v !== null) kv[k] = v; });
-  if (kv.settings && !owner) kv.settings = { discountLimit: kv.settings.discountLimit, currency: kv.settings.currency, liveSince: kv.settings.liveSince };
+  if (kv.settings && !owner) kv.settings = { discountLimit: kv.settings.discountLimit, currency: kv.settings.currency, liveSince: kv.settings.liveSince, products: kv.settings.products || [] };   // shop items are needed at the desk
   if (!owner) { delete kv.notify; delete kv.device; }
   return { ok: true, now: now, data: data, kv: kv };
 }
