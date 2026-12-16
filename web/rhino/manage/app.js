@@ -491,6 +491,7 @@ function collect(memberId, planId){
     <label class="f" id="shw">Payment screenshot (optional)<input id="csh" type="file" accept="image/*"><small>Attach the UPI screenshot so the owner can match it with the bank</small></label>
     <div class="sumbox"><div><span>Plan price</span><b id="s1"></b></div><div><span>Discount</span><b id="s2"></b></div><div class="big"><span>Total</span><b id="s3"></b></div></div>
     <label class="f">Paying now (₹)<input id="cpd" inputmode="numeric"><small id="cdue">Less than the total? The rest goes to <b>Pending payments</b>.</small></label>
+    <label class="f" id="cddw" hidden>Balance to be paid by<input id="cdd" type="date"></label>
     <div class="foot-acts"><button class="btn ghost" data-x>Cancel</button><button class="btn acc" id="csave">Save & make receipt</button></div>`);
   const upd = () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value);
     if (m) { const s = statusOf(m); $("cst").innerHTML = `<div class="status ${s.c || "warn"}" style="margin-top:10px"><div><b>${esc(m.name)}</b><span>${m.end ? `${esc(plan(m.plan).name)} ${s.k === "expired" ? "ended" : "valid till"} ${fmt(m.end)}` : "No plan yet"}</span></div></div>`; }
@@ -508,7 +509,8 @@ function collect(memberId, planId){
     $("s1").textContent = inr(p.price); $("s2").textContent = d ? "− " + inr(d) : "—"; $("s3").textContent = inr(p.price - d);
     $("ctrw").hidden = !p.pt || !$("ctr").options.length; if (p.pt && m && m.trainer && [...$("ctr").options].some(o => o.value === m.trainer) && !$("ctr").dataset.touched) $("ctr").value = m.trainer;
     if (!$("cpd").dataset.touched) $("cpd").value = p.price - d;
-    const due = (p.price - d) - Math.max(0, +$("cpd").value || 0); $("cdue").innerHTML = due > 0 ? `<b style="color:var(--bad)">Balance due ${inr(due)}</b> – it will show in Pending payments` : "Less than the total? The rest goes to <b>Pending payments</b>."; };
+    const due = (p.price - d) - Math.max(0, +$("cpd").value || 0); $("cddw").hidden = !(due > 0); if (due > 0 && !$("cdd").value) $("cdd").value = iso(addD(today(), 7));
+    $("cdue").innerHTML = due > 0 ? `<b style="color:var(--bad)">Balance due ${inr(due)}</b> – it will show in Pending payments` : "Less than the total? The rest goes to <b>Pending payments</b>."; };
   ["cm", "cp", "cd"].forEach(i => $(i).addEventListener("input", upd));
   $("cfin").addEventListener("input", () => { const p = plan($("cp").value), v = $("cfin").value.replace(/\D/g, ""); if (v === "") return; $("cd").value = Math.max(0, p.price - Math.min(p.price, +v)); upd(); }); $("cpd").addEventListener("input", () => { $("cpd").dataset.touched = 1; upd(); }); $("ctr").addEventListener("input", () => { $("ctr").dataset.touched = 1; });
   $("csh").onchange = e => shrink(e.target.files[0]).then(d => { el._shot = d; toast("Screenshot attached"); });
@@ -524,7 +526,7 @@ function collect(memberId, planId){
     if (d > lim && !canPrice()) { const pin = $("cop").value; let ok = false;
       if (API) { try { ok = (await api("verifyOwnerPin", { pin })).ok; } catch (e) { return toast("No internet: can't check the owner PIN"); } } else ok = pin === S.settings.ownerPin;
       if (!ok) return toast("Owner PIN needed for this discount"); }
-    const pay = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: paid, due: total - paid || undefined,
+    const pay = { id: uid("p"), no: nextNo(), date: TODAY, memberId: m.id, planId: p.id, from: $("cf").value, to: $("ct").value, list: p.price, discount: d, discReason: $("cr").value.trim(), amount: paid, due: total - paid || undefined, dueBy: total - paid > 0 ? $("cdd").value || undefined : undefined,
       mode: $("cmode").value, by: U.staffId, note: $("cn").value.trim(), shot: el._shot || "", void: false, trainer: p.pt ? ($("ctr").value || m.trainer) : undefined, ts: Date.now() };
     if (p.pt && pay.trainer) m.trainer = pay.trainer;
     if (p.upgrade && el._up) { pay.upgradeOf = el._up.id; pay.upgradeTo = p.upgrade.to; pay.from = el._up.from; pay.to = $("ct").value; }
@@ -538,27 +540,80 @@ function shrink(file){ return new Promise(res => { if (!file) return res(""); co
 function receiptText(p){ const m = member(p.memberId);
   const what = p.kind === "pos" ? `Items: ${(p.items || []).map(i => `${i.name} × ${i.qty}`).join(", ")}` : p.kind === "due" ? `For: balance of receipt ${(S.payments.find(x => x.id === p.dueFor) || {}).no || ""}` : `Plan: ${plan(p.planId).name}\nValid: ${fmt(p.from)} to ${fmt(p.to)}${planLines(benefitPlan(p)).length ? `\nIncludes: ${planLines(benefitPlan(p)).join(", ")}` : ""}`;
   return `*Rhino's Gym: payment receipt*\nReceipt: ${p.no}\nDate: ${fmt(p.date)}\n${p.memberId ? `Member: ${m.name} (${m.code || ""})` : `Customer: ${p.walkin || "Walk-in"}`}\n${what}\nAmount paid: ${inr(p.amount)} (${p.mode})${p.discount ? `\nDiscount: ${inr(p.discount)}` : ""}${p.due ? `\nBalance due: ${inr(dueLeft(p))}` : ""}\nReceived by: ${staffName(p.by)}\n\nIf this does not match what you paid, please call the owner: ${S.gym.phone}`; }
-function printReceipt(p){
-  const m = member(p.memberId), g = S.gym || {}, w = window.open("", "_blank"); if (!w) return toast("Allow pop-ups to print");
-  const row = (k, v, b) => v === "" || v == null ? "" : `<tr><td>${k}</td><td class="${b ? "b" : ""}">${v}</td></tr>`;
-  const what = p.kind === "pos" ? (p.items || []).map(i => row(esc(i.name) + " × " + i.qty, inr(i.qty * i.price))).join("")
-    : p.kind === "due" ? row("For", "Balance of " + esc((S.payments.find(x => x.id === p.dueFor) || {}).no || ""))
-    : row("Plan", esc(plan(p.planId).name)) + row("Valid", `${fmt(p.from)} to ${fmt(p.to)}`) + (planLines(benefitPlan(p)).length ? row("Includes", planLines(benefitPlan(p)).map(esc).join("<br>")) : "");
-  const list = +p.list || (+p.amount + (+p.discount || 0) + (+p.due || 0)), total = list - (+p.discount || 0);
-  w.document.open(); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(p.no)}</title><base href="${location.href}">
-<style>@page{margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:10px;font-size:13px}.r{max-width:78mm;margin:0 auto;position:relative}
-.h{text-align:center;border-bottom:1px dashed #000;padding-bottom:8px}.h img{width:44px;height:44px;border-radius:50%}.h b{display:block;font-size:17px;letter-spacing:.04em;margin-top:4px}.h small{display:block;color:#333;font-size:11px;line-height:1.4}
-.t{text-align:center;font-weight:700;letter-spacing:.12em;margin:8px 0 2px;font-size:12px}.n{text-align:center;font-size:11.5px;color:#333}table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:3px 0;vertical-align:top}td:first-child{color:#444;padding-right:8px;white-space:nowrap}td:last-child{text-align:right}.b{font-weight:700}
-.tot{border-top:1px dashed #000;margin-top:6px;padding-top:4px}.big td{font-size:16px;font-weight:700}.f{border-top:1px dashed #000;margin-top:10px;padding-top:8px;text-align:center;font-size:11px;color:#333;line-height:1.5}
-.st{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);border:3px solid #c00;color:#c00;font-weight:800;font-size:26px;padding:4px 12px;letter-spacing:.1em;opacity:.8}.pb{display:block;margin:14px auto 0;padding:10px 22px;font-size:15px;border-radius:8px;border:0;background:#111;color:#fff}@media print{.pb{display:none}}</style></head><body><div class="r">
-${p.void ? '<div class="st">CANCELLED</div>' : ""}
-<div class="h"><img src="../img/logo.png" alt=""><b>${esc(g.name || "Rhino's Gym")}</b><small>${esc(g.address || "")}${g.phone ? "<br>Ph: " + esc(g.phone) : ""}</small></div>
-<div class="t">PAYMENT RECEIPT</div><div class="n">No. ${esc(p.no)} · ${fmt(p.date)}</div>
-<table>${row(p.memberId ? "Member" : "Customer", p.memberId ? `${esc(m.name)}${m.code ? " (" + esc(m.code) + ")" : ""}` : esc(p.walkin || "Walk-in"), 1)}${p.memberId && m.phone ? row("Phone", esc(m.phone)) : ""}${what}</table>
-<table class="tot">${p.kind === "pos" || p.kind === "due" ? "" : row("Plan price", inr(list))}${p.discount ? row("Discount" + (p.discReason ? " (" + esc(p.discReason) + ")" : ""), "− " + inr(p.discount)) : ""}${p.kind === "pos" || p.kind === "due" ? "" : row("Total", inr(total), 1)}</table>
-<table class="tot"><tr class="big"><td>Paid</td><td>${inr(p.amount)}</td></tr>${row("Mode", esc(p.mode))}${p.due ? row("Balance due", inr(dueLeft(p)), 1) : ""}${row("Received by", esc(staffName(p.by)))}${p.note && !/^Imported/.test(p.note) ? row("Note", esc(p.note)) : ""}</table>
-<div class="f">Thank you! Keep this receipt.<br>Printed ${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</div>
-<button class="pb" onclick="print()">Print</button></div><script>onload=()=>setTimeout(()=>print(),350)<\/script></body></html>`); w.document.close();
+/* ---------- printed bill (A4 and small receipt printer) ---------- */
+const GYMD = { legal: "M/s Baba Deep Singh Ji Enterprise", address: "4th Floor, SCO 54-55, Divine Plaza, D-Block, Ranjit Avenue, Amritsar, Punjab", gstin: "03CXWPK7003A1ZR",
+  phone: "+91 75288 18080", phone2: "+91 98887 34269", email: "rhinosgym05@gmail.com", web: "rhinosgym.in/amritsar-punjab",
+  terms: ["Membership is non-refundable. It can be transferred to a blood relative only.", "The gym is not responsible for your belongings.",
+    "Freezing: 30 days on yearly, 15 days on 6-month and 7 days on 3-month plans. No freezing on personal training packages.", "Verbal promises are not valid. Only what is written on this bill counts.",
+    "The gym can cancel or suspend any membership for any reason.", "No receipt, no membership. All amounts include GST."] };
+const gymInfo = () => { const g = S.gym || {}; return { name: g.name || "Rhino's Gym", legal: g.legal || GYMD.legal, address: g.billAddress || GYMD.address, gstin: g.gstin || GYMD.gstin, phone: g.billPhone || GYMD.phone, phone2: g.phone2 || GYMD.phone2, email: g.email || GYMD.email, web: g.web || GYMD.web, terms: (g.terms && g.terms.length ? g.terms : GYMD.terms) }; };
+function inWords(n){ n = Math.round(Math.abs(+n || 0)); if (!n) return "Zero";
+  const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"], t = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = x => x < 20 ? a[x] : t[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""), three = x => (x >= 100 ? a[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " : "") : "") + (x % 100 ? two(x % 100) : "");
+  const parts = []; const cr = Math.floor(n / 1e7), la = Math.floor(n / 1e5) % 100, th = Math.floor(n / 1e3) % 100, rest = n % 1000;
+  if (cr) parts.push(three(cr) + " Crore"); if (la) parts.push(two(la) + " Lakh"); if (th) parts.push(two(th) + " Thousand"); if (rest) parts.push(three(rest)); return parts.join(" "); }
+async function printReceipt(p){
+  const w = window.open("", "_blank"); if (!w) return toast("Allow pop-ups to print");
+  const m = member(p.memberId), G = gymInfo(), pos = p.kind === "pos", due = p.kind === "due";
+  const list = +p.list || (+p.amount + (+p.discount || 0) + (+p.due || 0)), disc = +p.discount || 0, other = +p.other || 0, total = list + other - disc;
+  const later = S.payments.filter(x => !x.void && x.kind === "due" && x.dueFor === p.id), left = dueLeft(p);
+  const status = p.void ? ["CANCELLED", "#b42318", "#fde8e6"] : left > 0 ? ["PART PAID", "#9a6700", "#fff4d6"] : ["PAID", "#067647", "#dcfae6"];
+  const days = !pos && !due && p.from && p.to ? daysBetween(p.from, p.to) + 1 : 0;
+  let qr = ""; try { await loadQR(); const q = qrcode(0, "M"); q.addData(new URL("../review.html", location.href).href); q.make(); qr = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } catch (e) {}
+  const item = pos ? (p.items || []).map(i => `<tr><td>${esc(i.name)}</td><td class="c">${i.qty}</td><td class="r">${inr(i.price)}</td><td class="r">${inr(i.qty * i.price)}</td></tr>`).join("")
+    : due ? `<tr><td colspan="3">Balance payment for bill ${esc((S.payments.find(x => x.id === p.dueFor) || {}).no || "")}</td><td class="r">${inr(p.amount)}</td></tr>`
+    : `<tr><td><b>${esc(plan(p.planId).name)}</b>${planLines(benefitPlan(p)).length ? `<div class="inc">Includes: ${planLines(benefitPlan(p)).map(esc).join(" · ")}</div>` : ""}</td><td class="c">${fmt(p.from)}</td><td class="c">${fmt(p.to)}</td><td class="r">${inr(list)}</td></tr>`;
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill ${esc(p.no)} · ${esc(m.name || p.walkin || "")}</title><base href="${location.href}">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--a:#1f6f86;--b:#163f5c;--ink:#0f1720;--soft:#5b6875;--line:#e3e8ee;--bg:#f5f8fa}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#dfe6ec;font-family:Inter,Arial,sans-serif;color:var(--ink);font-size:12.5px}
+.bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;justify-content:center;padding:10px;background:#0f1720}.bar button{border:0;border-radius:10px;padding:10px 16px;font:600 14px Inter,Arial;cursor:pointer;background:#fff}.bar button.on{background:#f2a93b}
+.pg{width:210mm;min-height:297mm;margin:14px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.hd{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;padding:22px 30px 20px;display:flex;justify-content:space-between;align-items:center;position:relative}
+.hd:after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.07)}
+.brand{display:flex;gap:14px;align-items:center}.brand img{width:64px;height:64px;border-radius:16px;background:#fff;padding:4px}.brand b{display:block;font-size:24px;font-weight:800;letter-spacing:.06em}.brand span{font-size:11px;letter-spacing:.22em;opacity:.85;text-transform:uppercase}
+.ttl{text-align:right;position:relative;z-index:1}.ttl h1{margin:0;font-size:20px;letter-spacing:.14em;font-weight:800}.ttl div{font-size:12.5px;opacity:.92;margin-top:4px}.ttl .no{font-size:15px;font-weight:700;opacity:1}
+.st{display:inline-block;margin-top:8px;padding:5px 12px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.12em;background:${status[2]};color:${status[1]}}
+.body{padding:22px 30px 10px;flex:1}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--bg)}.box h4{margin:0 0 7px;font-size:10.5px;letter-spacing:.16em;color:var(--a);text-transform:uppercase}.box .big{font-size:16px;font-weight:700}.box p{margin:2px 0;color:var(--soft);line-height:1.45}.box p b{color:var(--ink);font-weight:600}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}.mem div{padding:11px 14px;border-right:1px solid var(--line)}.mem div:last-child{border:0}.mem small{display:block;font-size:10px;letter-spacing:.12em;color:var(--soft);text-transform:uppercase}.mem b{font-size:13.5px}
+table{width:100%;border-collapse:collapse;margin-top:16px}th{background:var(--ink);color:#fff;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px;text-align:left}th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0;text-align:right}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}.c{text-align:center}.r{text-align:right;white-space:nowrap}.inc{font-size:11px;color:var(--soft);margin-top:3px}
+.sum{display:grid;grid-template-columns:1fr 290px;gap:18px;margin-top:14px;align-items:start}.words{font-size:12px;color:var(--soft);line-height:1.5}.words b{color:var(--ink)}
+.tot div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px dashed var(--line)}.tot .grand{border:0;margin-top:6px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-size:17px;font-weight:800}
+.tot .dueb{border:0;margin-top:6px;padding:9px 14px;border-radius:12px;background:#fff4d6;color:#9a6700;font-weight:700}.neg{color:#067647}
+.hist{margin-top:10px;font-size:11.5px;color:var(--soft)}
+.foot{display:grid;grid-template-columns:1fr auto;gap:18px;padding:16px 30px 12px;margin-top:10px;border-top:1px solid var(--line);align-items:end}
+.terms h4{margin:0 0 6px;font-size:10.5px;letter-spacing:.16em;color:var(--a);text-transform:uppercase}.terms ol{margin:0;padding-left:16px;color:var(--soft);font-size:10.8px;line-height:1.55}
+.qr{text-align:center;font-size:10px;color:var(--soft);width:110px}.qr svg{width:92px;height:92px;display:block;margin:0 auto 4px}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:26px 30px 8px}.sign div{border-top:1px solid #9aa5b1;padding-top:6px;font-size:11px;color:var(--soft);text-align:center}
+.thanks{background:var(--bg);text-align:center;padding:10px;font-size:11px;color:var(--soft)}.thanks b{color:var(--a)}
+.void{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-20deg);font-size:84px;font-weight:900;color:rgba(180,35,24,.16);border:8px solid rgba(180,35,24,.16);padding:6px 30px;border-radius:18px;letter-spacing:.1em;pointer-events:none}
+/* small receipt printer (80 mm) */
+body.sm .pg{width:78mm;min-height:0;box-shadow:none}body.sm .hd{flex-direction:column;align-items:center;text-align:center;padding:14px 10px;gap:8px}body.sm .ttl{text-align:center}body.sm .brand{flex-direction:column;gap:6px}body.sm .brand img{width:46px;height:46px}body.sm .brand b{font-size:18px}
+body.sm .body{padding:12px 10px}body.sm .two,body.sm .sum,body.sm .foot{grid-template-columns:1fr}body.sm .mem{grid-template-columns:1fr 1fr}body.sm .mem div:nth-child(2){border-right:0}body.sm .mem div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+body.sm .foot{padding:10px}body.sm .qr{width:auto}body.sm .sign{padding:18px 10px 6px;gap:16px}body.sm td,body.sm th{padding:7px 5px}body.sm .void{font-size:40px}body.sm table.mb th:nth-child(2),body.sm table.mb th:nth-child(3),body.sm table.mb td.c{display:none}body.sm .bar{position:static}
+@media print{body{background:#fff}.bar{display:none}.pg{margin:0;box-shadow:none}@page{margin:0}body.sm .pg{width:76mm}}
+</style></head><body>
+<div class="bar"><button id="bA" class="on" onclick="document.body.classList.remove('sm');this.classList.add('on');bS.classList.remove('on')">A4 bill</button><button id="bS" onclick="document.body.classList.add('sm');this.classList.add('on');bA.classList.remove('on')">Small printer</button><button onclick="print()">🖨 Print</button></div>
+<div class="pg">${p.void ? '<div class="void">CANCELLED</div>' : ""}
+<div class="hd"><div class="brand"><img src="../img/logo.png" alt=""><div><b>RHINO'S GYM</b><span>Strength · Muscle · Transformation</span></div></div>
+<div class="ttl"><h1>${pos ? "SALE RECEIPT" : "INVOICE"}</h1><div class="no">No. ${esc(p.no)}</div><div>Date: ${fmt(p.date)}</div><span class="st">${status[0]}</span></div></div>
+<div class="body"><div class="two">
+<div class="box"><h4>From</h4><div class="big">${esc(G.legal)}</div><p>${esc(G.address)}</p><p><b>GSTIN:</b> ${esc(G.gstin)}</p><p>📞 ${esc(G.phone)}${G.phone2 ? " · " + esc(G.phone2) : ""}</p><p>✉ ${esc(G.email)} · 🌐 ${esc(G.web)}</p></div>
+<div class="box"><h4>Bill to</h4><div class="big">${esc(p.memberId ? m.name : p.walkin || "Walk-in customer")}</div>${p.memberId ? `<p><b>Member ID:</b> ${esc(m.code || "")}</p><p><b>Phone:</b> ${esc(m.phone || "")}</p>${m.address ? `<p><b>Address:</b> ${esc(m.address)}</p>` : ""}` : ""}</div></div>
+${pos || due ? "" : `<div class="mem"><div><small>Start date</small><b>${fmt(p.from)}</b></div><div><small>End date</small><b>${fmt(p.to)}</b></div><div><small>Duration</small><b>${days} days</b></div><div><small>Billed by</small><b>${esc(staffName(p.by))}</b></div></div>`}
+<table class="${pos ? "" : "mb"}"><thead><tr><th>${pos ? "Item" : "Description"}</th><th class="c">${pos ? "Qty" : due ? "" : "From"}</th><th class="c">${pos ? "Rate" : due ? "" : "To"}</th><th>Amount</th></tr></thead><tbody>${item}</tbody></table>
+<div class="sum"><div class="words">Amount paid in words:<br><b>Rupees ${inWords(p.amount)} Only</b><br><br>Payment mode: <b>${esc(p.mode)}</b>${p.note && !/^Imported/.test(p.note) ? `<br>Note: ${esc(p.note)}` : ""}${pos || due ? `<br>Billed by: <b>${esc(staffName(p.by))}</b>` : ""}
+${later.length ? `<div class="hist">Balance received: ${later.map(x => `${fmt(x.date)} ${inr(x.amount)} (${esc(x.mode)}, ${esc(x.no)})`).join(" · ")}</div>` : ""}</div>
+<div class="tot">${pos || due ? "" : `<div><span>Package fees</span><b>${inr(list)}</b></div>${other ? `<div><span>Other charges</span><b>${inr(other)}</b></div>` : ""}${disc ? `<div><span>Discount${p.discReason ? ` <small>(${esc(p.discReason)})</small>` : ""}</span><b class="neg">− ${inr(disc)}</b></div>` : ""}<div><span>Total (incl. GST)</span><b>${inr(total)}</b></div>`}
+<div class="grand"><span>Paid · ${esc(p.mode)}</span><span>${inr(p.amount)}</span></div>${left > 0 && !p.void ? `<div class="dueb"><span>Balance due</span><span>${inr(left)}${p.dueBy ? ` by ${fmt(p.dueBy)}` : ""}</span></div>` : ""}</div></div></div>
+<div class="foot"><div class="terms"><h4>Terms & conditions</h4><ol>${G.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>${qr ? `<div class="qr">${qr}Loved training here?<br><b>Scan & rate us on Google</b></div>` : ""}</div>
+<div class="sign"><div>Member's signature</div><div>For ${esc(G.legal)}<br>Authorised signatory</div></div>
+<div class="thanks">Thank you for training with <b>Rhino's Gym</b> 💪 · This is a computer-generated bill.</div></div>
+<script>onload=()=>setTimeout(()=>print(),500)<\/script></body></html>`;
+  w.document.open(); w.document.write(doc); w.document.close();
   log("Receipt printed", `${p.no} · ${m.name || p.walkin || ""}`); save(); }
 function receiptSheet(id, fresh){
   const p = S.payments.find(x => x.id === id); if (!p) return; const m = member(p.memberId);
