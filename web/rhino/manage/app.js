@@ -469,7 +469,7 @@ function memberForm(id, pre){
     if (!(m && m.id) && S.members.some(x => x.phone === phone)) return toast("A member with this phone already exists");
     if (m && m.id) { const before = `${m.name}, ${m.phone}`; Object.assign(m, { name, phone, gender: $("fg").value, trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() }); log("Member edited", `${before} → ${name}, ${phone}`); save(); el.remove(); toast("Saved"); shell(); return; }
     const code = newCode();
-    const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "P1", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() };
+    const nm = { id: uid("m"), code, name, phone, gender: $("fg").value, joined: TODAY, plan: "", start: "", end: "", trainer: $("ft").value || null, notes: $("fnote").value.trim(), ...extra() };
     S.members.push(nm); log("Member added", `${code} ${name}`); save(); el.remove(); collect(nm.id); };
 }
 
@@ -513,8 +513,9 @@ function collect(memberId, planId){
   $("cfin").addEventListener("input", () => { const p = plan($("cp").value), v = $("cfin").value.replace(/\D/g, ""); if (v === "") return; $("cd").value = Math.max(0, p.price - Math.min(p.price, +v)); upd(); }); $("cpd").addEventListener("input", () => { $("cpd").dataset.touched = 1; upd(); }); $("ctr").addEventListener("input", () => { $("ctr").dataset.touched = 1; });
   $("csh").onchange = e => shrink(e.target.files[0]).then(d => { el._shot = d; toast("Screenshot attached"); });
   $("cmode").onchange = () => $("shw").hidden = $("cmode").value === "Cash"; $("cf").addEventListener("input", () => { $("cf").dataset.touched = 1; upd(); });
-  if (memberId) { const m = S.members.find(x => x.id === memberId); if (m && m.plan) $("cp").value = m.plan; }
-  if (planId) $("cp").value = planId;
+  const pick = id => { if (id && [...$("cp").options].some(o => o.value === id)) $("cp").value = id; };   // only plans still on sale; otherwise the first plan stays selected
+  if (memberId) { const m = S.members.find(x => x.id === memberId); if (m && m.plan) pick(m.plan); }
+  if (planId) pick(planId);
   upd();
   $("csave").onclick = async () => { const m = S.members.find(x => x.id === $("cm").value), p = plan($("cp").value), d = Math.max(0, Math.min(p.price, +$("cd").value || 0));
     if (!m) return toast("Choose a member");
