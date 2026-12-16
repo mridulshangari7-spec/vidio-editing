@@ -45,10 +45,10 @@ function draw(now){
   ctx.strokeStyle = p.line; ctx.lineWidth = Math.max(1, W / 900);
   [.13, .86].forEach((x, i) => { ctx.beginPath(); for (let y = 0; y <= H; y += 12) { const xx = (x + Math.sin(y / H * 3 + t * .1 + i) * .015) * W; y ? ctx.lineTo(xx, y) : ctx.moveTo(xx, y); } ctx.stroke(); });
 }
-function loop(now){ if (!document.hidden && now - last > 40) { last = now; draw(now); } if (!still) requestAnimationFrame(loop); }
-requestAnimationFrame(now => { draw(now); if (!still) requestAnimationFrame(loop); });
-window.RGM_BG = { redraw: () => draw(performance.now()) };
+/* Drawn once (and again on resize / theme change). A moving background made every tap slow on phones. */
+let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => draw(t0 + 4000), 150); });
+requestAnimationFrame(() => draw(t0 + 4000));
+window.RGM_BG = { redraw: () => draw(t0 + 4000) };
 /* Lenis smooth scrolling (same feel as the website) */
-document.addEventListener("DOMContentLoaded", () => { if (!window.Lenis || still) return;
-  const lenis = new Lenis({ lerp: .11, smoothWheel: true }); window.RGM_LENIS = lenis; (function raf(t){ lenis.raf(t); requestAnimationFrame(raf); })(performance.now()); });
+/* Native scrolling: smoother and lighter than script-driven scrolling on phones. */
 })();

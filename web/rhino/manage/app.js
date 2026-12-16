@@ -13,8 +13,9 @@ const TODAY = iso(today());
 const D = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
 const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const addM = (d, n) => { const x = new Date(d); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
-const fmt = s => s ? D(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
-const fmtS = s => s ? D(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—";
+const F1 = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }), F2 = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }), FC1 = new Map(), FC2 = new Map();   // dates are formatted once, then reused
+const fmt = s => { if (!s) return "—"; let r = FC1.get(s); if (r === undefined) { r = F1.format(D(s)); FC1.set(s, r); } return r; };
+const fmtS = s => { if (!s) return "—"; let r = FC2.get(s); if (r === undefined) { r = F2.format(D(s)); FC2.set(s, r); } return r; };
 const daysBetween = (a, b) => Math.round((D(b) - D(a)) / 864e5);
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const COLORS = ["#1f6f86", "#7c3aed", "#db2777", "#ea580c", "#059669", "#2563eb", "#b45309", "#0f766e"];
@@ -272,7 +273,7 @@ function enter(M){ if (!M || still) return;
   M.querySelectorAll(".top,.ehead,.kpi,.card,.etile,.pstat,.phero>*").forEach((el, i) => el.style.setProperty("--d", Math.min(i, 16) * 55 + "ms"));
   M.classList.remove("enter"); void M.offsetWidth; M.classList.add("enter"); clearTimeout(enter.t); enter.t = setTimeout(() => M.classList.remove("enter"), 2200);
   countUp(M); }
-function countUp(root){ const els = [...root.querySelectorAll(".kpi b,.etile b,.pstat b,[data-cu]")].slice(0, 40), t0 = performance.now(), dur = 1300, jobs = [];
+function countUp(root){ const els = [...root.querySelectorAll(".kpi b,.etile b,.pstat b,[data-cu]")].slice(0, 40), t0 = performance.now(), dur = 450, jobs = [];
   els.forEach(el => { if (el.children.length) return; const m = el.textContent.match(/^(\D*?)([\d,]+(?:\.\d+)?)(.*)$/); if (!m) return; const dec = (m[2].split(".")[1] || "").length, v = parseFloat(m[2].replace(/,/g, "")); if (!v) return;
     const fmt = x => m[1] + x.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; jobs.push([el, v, fmt]); el.textContent = fmt(0); });
   if (!jobs.length) return;
@@ -881,7 +882,9 @@ const apiKey = () => (/\/macros\/s\/([^/]+)\/exec/.exec(API) || [])[1] || "";
 const pubLink = page => location.href.replace(/[^/]*([?#].*)?$/, "") + page + (API && !window.RGM_API && apiKey() ? "?k=" + apiKey() : "");
 const formLink = () => pubLink("join.html");
 const first = n => String(n).split(" ")[0];
+let fLim = 60;
 function follow(){
+  fLim = 60;
   const M = $("main"), gone = notComing(), bd = birthdays(7), exp = S.members.filter(m => { const s = statusOf(m); return s.k === "expired" && s.left > -60; }).sort((a, b) => b.end.localeCompare(a.end)), ren = S.members.filter(m => statusOf(m).k === "expiring").sort((a, b) => a.end.localeCompare(b.end));
   const offers = S.offers && S.offers.length ? S.offers : ["Come back this week and get a special discount"];
   M.innerHTML = top("Follow-ups", "Bring members back, wish birthdays, remind renewals. One tap opens WhatsApp with the message ready.") +
@@ -903,14 +906,16 @@ Special gift: a couple's offer at Rhino's Gym: ${off()}. 💪`
     return `<tr><td><div class="person ${isStaff ? "" : "click"}" ${isStaff ? "" : `data-m="${m.id}"`}>${avatar(m.name)}<div><b>${esc(m.name)}${isStaff ? ' <span class="tag">Staff</span>' : ""}</b><span>${sub}</span></div></div></td>
       <td class="r">${c ? `<span class="tag ok">Sent ${fmtS(c)}</span> ` : ""}<a class="btn sm wa" target="_blank" rel="noopener" data-k="${kind}" data-id="${m.id}" data-x2="${esc(extra || "")}" href="#">${ic("wa")}WhatsApp</a></td></tr>`; };
   const draw = () => { if (!$("flist")) return; let rows = "";
-    if (fTab === "gone") rows = gone.map(x => row(x.m, `${lastVisit(x.m.id) ? "Last came " + fmtS(x.last) : "No visit since " + fmtS(x.last)} · ${daysBetween(x.last, TODAY)} days ago · paid till ${fmt(x.m.end)}`, "gone", x.last)).join("");
-    if (fTab === "bday") rows = bd.map(x => row(x.who, `${x.n === 0 ? "🎂 Today" : x.n === 1 ? "Tomorrow" : "In " + x.n + " days"} · turns ${ageOf(x.who.dob) + (x.n === 0 ? 0 : 1)}`, "bday", "", x.kind === "staff")).join("");
-    if (fTab === "anniv") rows = anniversaries(7).map(x => row(x.who, `${x.n === 0 ? "🎉 Today" : "In " + x.n + " day" + (x.n > 1 ? "s" : "")} · ${x.kind === "gym" ? x.yrs + " year" + (x.yrs > 1 ? "s" : "") + " with the gym" : "wedding anniversary"}`, x.kind === "gym" ? "gymanniv" : "wedanniv", x.kind === "gym" ? x.yrs : "")).join("");
-    if (fTab === "exp") rows = exp.map(m => row(m, `Ended ${fmtS(m.end)} · ${esc(plan(m.plan).name)} · last came ${lastVisit(m.id) ? fmtS(lastVisit(m.id)) : "—"}`, "exp")).join("");
-    if (fTab === "ren") rows = ren.map(m => row(m, `Ends ${fmtS(m.end)} · ${esc(plan(m.plan).name)}`, "ren")).join("");
+    let total = 0; const cut = l => { total = l.length; return l.slice(0, fLim); };
+    if (fTab === "gone") rows = cut(gone).map(x => row(x.m, `${lastVisit(x.m.id) ? "Last came " + fmtS(x.last) : "No visit since " + fmtS(x.last)} · ${daysBetween(x.last, TODAY)} days ago · paid till ${fmt(x.m.end)}`, "gone", x.last)).join("");
+    if (fTab === "bday") rows = cut(bd).map(x => row(x.who, `${x.n === 0 ? "🎂 Today" : x.n === 1 ? "Tomorrow" : "In " + x.n + " days"} · turns ${ageOf(x.who.dob) + (x.n === 0 ? 0 : 1)}`, "bday", "", x.kind === "staff")).join("");
+    if (fTab === "anniv") rows = cut(anniversaries(7)).map(x => row(x.who, `${x.n === 0 ? "🎉 Today" : "In " + x.n + " day" + (x.n > 1 ? "s" : "")} · ${x.kind === "gym" ? x.yrs + " year" + (x.yrs > 1 ? "s" : "") + " with the gym" : "wedding anniversary"}`, x.kind === "gym" ? "gymanniv" : "wedanniv", x.kind === "gym" ? x.yrs : "")).join("");
+    if (fTab === "exp") rows = cut(exp).map(m => row(m, `Ended ${fmtS(m.end)} · ${esc(plan(m.plan).name)} · last came ${lastVisit(m.id) ? fmtS(lastVisit(m.id)) : "—"}`, "exp")).join("");
+    if (fTab === "ren") rows = cut(ren).map(m => row(m, `Ends ${fmtS(m.end)} · ${esc(plan(m.plan).name)}`, "ren")).join("");
     $("flist").innerHTML = (fTab === "gone" ? `<p style="font-size:13px;color:var(--soft);margin-bottom:8px">Members who have paid but not come for 7 days or more. A message with an offer often brings them back before they quit.</p>` : "") +
-      (rows ? `<div class="tw"><table><tbody>${rows}</tbody></table></div>` : '<p class="empty">Nobody here ✓</p>');
-    bindCommon($("flist"));
+      (rows ? `<div class="tw"><table><tbody>${rows}</tbody></table></div>` : '<p class="empty">Nobody here ✓</p>') +
+      (total > fLim ? `<button class="btn ghost more" id="fMore">Show more (${total - fLim} left)</button>` : "");
+    bindCommon($("flist")); if ($("fMore")) $("fMore").onclick = () => { fLim += 150; draw(); };
     $("flist").querySelectorAll("[data-k]").forEach(a => a.onclick = e => { const k = a.dataset.k, m = S.members.find(x => x.id === a.dataset.id) || S.staff.find(x => x.id === a.dataset.id);
       a.href = waLink(m.phone, msg(k, m, a.dataset.x2)); m.contacted = { date: TODAY, kind: k }; log("Follow-up sent", `${m.name} · ${{ gone: "stopped coming", bday: "birthday wish", exp: "expired", ren: "renewal reminder", gymanniv: "gym anniversary", wedanniv: "wedding anniversary" }[k]}`); save(); setTimeout(draw, 300); }); };
   $("ft").onclick = e => { const b = e.target.closest("button"); if (!b) return; fTab = b.dataset.f; follow(); };

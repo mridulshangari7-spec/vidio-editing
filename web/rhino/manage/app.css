@@ -608,3 +608,17 @@ html[data-theme="night"] .btn.ghost{background:rgba(255,255,255,.1);color:#f2f6f
 html[data-theme="night"] select.btn.ghost{background:rgba(255,255,255,.1);color:#f2f6f8}
 /* QR cards not used at Rhino's (face machine instead) – hide the buttons, keep the feature for later */
 #qrAll,#camB,#mQR{display:none!important}
+
+/* ---- Speed (Dec 2026): live blur and slow entrance effects made taps lag on phones ---- */
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root,[data-theme="day"]{--glass:rgba(255,255,255,.86)}
+[data-theme="night"]{--glass:rgba(14,20,30,.9)}
+.sheet{background:rgba(5,15,25,.5)}
+.sheet .in{background-color:var(--bg,#eef0f3)}
+[data-theme="day"] .sheet .in{background-color:rgba(246,248,250,.98)}
+[data-theme="night"] .sheet .in{background-color:rgba(14,20,30,.98)}
+@keyframes qIn{from{opacity:0;transform:translateY(6px)}}
+.enter .top,.enter .ehead,.enter .kpi,.enter .card,.enter .etile,.enter .pstat,.enter .bar,.enter table{animation:qIn .2s ease-out both!important;animation-delay:0s!important}
+.enter .pcw i,.pchart.grow .pcw i,.enter .chart i,.enter .bars2 i,.enter .bars .t i,.enter .dn svg,.enter .dn circle[style]{animation-duration:.4s!important;animation-delay:0s!important}
+.sheet .in{animation-duration:.18s!important}
+.lposter{animation:none!important}
