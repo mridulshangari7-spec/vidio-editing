@@ -554,65 +554,89 @@ function inWords(n){ n = Math.round(Math.abs(+n || 0)); if (!n) return "Zero";
   if (cr) parts.push(three(cr) + " Crore"); if (la) parts.push(two(la) + " Lakh"); if (th) parts.push(two(th) + " Thousand"); if (rest) parts.push(three(rest)); return parts.join(" "); }
 async function printReceipt(p){
   const w = window.open("", "_blank"); if (!w) return toast("Allow pop-ups to print");
-  const m = member(p.memberId), G = gymInfo(), pos = p.kind === "pos", due = p.kind === "due";
+  const m = member(p.memberId), G = gymInfo(), pos = p.kind === "pos", due = p.kind === "due", mem = !pos && !due;
   const list = +p.list || (+p.amount + (+p.discount || 0) + (+p.due || 0)), disc = +p.discount || 0, other = +p.other || 0, total = list + other - disc;
   const later = S.payments.filter(x => !x.void && x.kind === "due" && x.dueFor === p.id), left = dueLeft(p);
-  const status = p.void ? ["CANCELLED", "#b42318", "#fde8e6"] : left > 0 ? ["PART PAID", "#9a6700", "#fff4d6"] : ["PAID", "#067647", "#dcfae6"];
-  const days = !pos && !due && p.from && p.to ? daysBetween(p.from, p.to) + 1 : 0;
-  let qr = ""; try { await loadQR(); const q = qrcode(0, "M"); q.addData(new URL("../review.html", location.href).href); q.make(); qr = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } catch (e) {}
-  const item = pos ? (p.items || []).map(i => `<tr><td>${esc(i.name)}</td><td class="c">${i.qty}</td><td class="r">${inr(i.price)}</td><td class="r">${inr(i.qty * i.price)}</td></tr>`).join("")
-    : due ? `<tr><td colspan="3">Balance payment for bill ${esc((S.payments.find(x => x.id === p.dueFor) || {}).no || "")}</td><td class="r">${inr(p.amount)}</td></tr>`
-    : `<tr><td><b>${esc(plan(p.planId).name)}</b>${planLines(benefitPlan(p)).length ? `<div class="inc">Includes: ${planLines(benefitPlan(p)).map(esc).join(" · ")}</div>` : ""}</td><td class="c">${fmt(p.from)}</td><td class="c">${fmt(p.to)}</td><td class="r">${inr(list)}</td></tr>`;
+  const status = p.void ? ["CANCELLED", "#b42318", "#fde8e6"] : left > 0 ? ["PART PAID", "#9a6700", "#ffefc2"] : ["PAID", "#067647", "#d1fadf"];
+  const days = mem && p.from && p.to ? daysBetween(p.from, p.to) + 1 : 0;
+  const qrOf = (txt, cs) => { try { const q = qrcode(0, "M"); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: cs, margin: 0, scalable: true }); } catch (e) { return ""; } };
+  try { await loadQR(); } catch (e) {}
+  const qrRev = qrOf(new URL("../review.html", location.href).href, 3), qrMem = p.memberId && m.code ? qrOf(String(m.code), 3) : "";
+  const PL = mem ? plan(p.planId).name : "", inc = mem ? planLines(benefitPlan(p)) : [];
+  const rows = pos ? (p.items || []).map(i => `<tr><td>${esc(i.name)}</td><td class="c">${i.qty} × ${inr(i.price)}</td><td class="r">${inr(i.qty * i.price)}</td></tr>`).join("")
+    : due ? `<tr><td>Balance payment for bill <b>${esc((S.payments.find(x => x.id === p.dueFor) || {}).no || "")}</b></td><td class="c">—</td><td class="r">${inr(p.amount)}</td></tr>`
+    : `<tr><td><b>${esc(PL)}</b>${inc.length ? `<div class="inc">Includes: ${inc.map(esc).join(" · ")}</div>` : ""}</td><td class="c">${fmt(p.from)} → ${fmt(p.to)}</td><td class="r">${inr(list)}</td></tr>`;
   const doc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill ${esc(p.no)} · ${esc(m.name || p.walkin || "")}</title><base href="${location.href}">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--a:#1f6f86;--b:#163f5c;--ink:#0f1720;--soft:#5b6875;--line:#e3e8ee;--bg:#f5f8fa}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#dfe6ec;font-family:Inter,Arial,sans-serif;color:var(--ink);font-size:12.5px}
-.bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;justify-content:center;padding:10px;background:#0f1720}.bar button{border:0;border-radius:10px;padding:10px 16px;font:600 14px Inter,Arial;cursor:pointer;background:#fff}.bar button.on{background:#f2a93b}
-.pg{width:210mm;min-height:297mm;margin:14px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
-.hd{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;padding:22px 30px 20px;display:flex;justify-content:space-between;align-items:center;position:relative}
-.hd:after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.07)}
-.brand{display:flex;gap:14px;align-items:center}.brand img{width:64px;height:64px;border-radius:16px;background:#fff;padding:4px}.brand b{display:block;font-size:24px;font-weight:800;letter-spacing:.06em}.brand span{font-size:11px;letter-spacing:.22em;opacity:.85;text-transform:uppercase}
-.ttl{text-align:right;position:relative;z-index:1}.ttl h1{margin:0;font-size:20px;letter-spacing:.14em;font-weight:800}.ttl div{font-size:12.5px;opacity:.92;margin-top:4px}.ttl .no{font-size:15px;font-weight:700;opacity:1}
-.st{display:inline-block;margin-top:8px;padding:5px 12px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.12em;background:${status[2]};color:${status[1]}}
-.body{padding:22px 30px 10px;flex:1}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.box{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--bg)}.box h4{margin:0 0 7px;font-size:10.5px;letter-spacing:.16em;color:var(--a);text-transform:uppercase}.box .big{font-size:16px;font-weight:700}.box p{margin:2px 0;color:var(--soft);line-height:1.45}.box p b{color:var(--ink);font-weight:600}
-.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}.mem div{padding:11px 14px;border-right:1px solid var(--line)}.mem div:last-child{border:0}.mem small{display:block;font-size:10px;letter-spacing:.12em;color:var(--soft);text-transform:uppercase}.mem b{font-size:13.5px}
-table{width:100%;border-collapse:collapse;margin-top:16px}th{background:var(--ink);color:#fff;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px;text-align:left}th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0;text-align:right}
-td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}.c{text-align:center}.r{text-align:right;white-space:nowrap}.inc{font-size:11px;color:var(--soft);margin-top:3px}
-.sum{display:grid;grid-template-columns:1fr 290px;gap:18px;margin-top:14px;align-items:start}.words{font-size:12px;color:var(--soft);line-height:1.5}.words b{color:var(--ink)}
-.tot div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px dashed var(--line)}.tot .grand{border:0;margin-top:6px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-size:17px;font-weight:800}
-.tot .dueb{border:0;margin-top:6px;padding:9px 14px;border-radius:12px;background:#fff4d6;color:#9a6700;font-weight:700}.neg{color:#067647}
-.hist{margin-top:10px;font-size:11.5px;color:var(--soft)}
-.foot{display:grid;grid-template-columns:1fr auto;gap:18px;padding:16px 30px 12px;margin-top:10px;border-top:1px solid var(--line);align-items:end}
-.terms h4{margin:0 0 6px;font-size:10.5px;letter-spacing:.16em;color:var(--a);text-transform:uppercase}.terms ol{margin:0;padding-left:16px;color:var(--soft);font-size:10.8px;line-height:1.55}
-.qr{text-align:center;font-size:10px;color:var(--soft);width:110px}.qr svg{width:92px;height:92px;display:block;margin:0 auto 4px}
-.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:26px 30px 8px}.sign div{border-top:1px solid #9aa5b1;padding-top:6px;font-size:11px;color:var(--soft);text-align:center}
-.thanks{background:var(--bg);text-align:center;padding:10px;font-size:11px;color:var(--soft)}.thanks b{color:var(--a)}
-.void{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-20deg);font-size:84px;font-weight:900;color:rgba(180,35,24,.16);border:8px solid rgba(180,35,24,.16);padding:6px 30px;border-radius:18px;letter-spacing:.1em;pointer-events:none}
+:root{--n:#08243a;--n2:#0d3c5c;--t:#1f8fae;--ice:#7fdcf2;--ink:#0c1620;--soft:#5a6875;--line:#e1e8ee;--bg:#f3f7fa}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#cfd9e1;font-family:Inter,Arial,sans-serif;color:var(--ink);font-size:12.3px}
+.bar{position:sticky;top:0;z-index:9;display:flex;gap:8px;justify-content:center;padding:10px;background:#08131c}.bar button{border:0;border-radius:10px;padding:10px 16px;font:600 14px Inter,Arial;cursor:pointer;background:#fff}.bar button.on{background:#f2a93b}
+.D{font-family:"Bebas Neue",Impact,"Arial Narrow",sans-serif;font-weight:400;letter-spacing:.04em}
+.pg{width:210mm;min-height:297mm;margin:14px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 14px 50px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.wm{position:absolute;left:50%;top:56%;width:150mm;transform:translate(-50%,-50%);opacity:.045;pointer-events:none;z-index:0}
+.pg>*:not(.wm){position:relative;z-index:1}
+/* header in the gym's poster style */
+.hd{position:relative;overflow:hidden;color:#fff;padding:24px 30px 26px;background:radial-gradient(120% 140% at 85% -20%,#2aa6c8 0%,rgba(42,166,200,0) 55%),linear-gradient(120deg,#062033 0%,#0b3a58 45%,#11618a 100%)}
+.hd svg.waves{position:absolute;inset:0;width:100%;height:100%;opacity:.9}
+.hd .in{position:relative;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:18px}.logo{width:112px;height:112px;border-radius:26px;background:#fff;padding:8px;box-shadow:0 0 0 4px rgba(127,220,242,.35),0 14px 34px rgba(0,0,0,.35)}.logo img{width:100%;height:100%;object-fit:contain}
+.brand h2{margin:0;font-size:52px;line-height:.9;letter-spacing:.05em}.brand h2 span{color:var(--ice)}.brand small{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.32em;color:#cdeff8;font-weight:600}
+.brand em{display:inline-block;margin-top:8px;font-style:normal;font-size:10.5px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:3px 10px}
+.ttl{text-align:right}.ttl .D{font-size:44px;line-height:.95}.ttl .no{font-size:15px;font-weight:700;margin-top:2px}.ttl .dt{font-size:12.5px;opacity:.85;margin-top:2px}
+.st{display:inline-block;margin-top:9px;padding:5px 14px;border-radius:999px;font-weight:800;font-size:11.5px;letter-spacing:.14em;background:${status[2]};color:${status[1]}}
+.stripe{height:6px;background:linear-gradient(90deg,var(--ice),var(--t) 40%,var(--n))}
+.body{padding:20px 30px 8px;flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.box{border:1px solid var(--line);border-radius:16px;padding:13px 16px;background:rgba(243,247,250,.92)}.box h4{margin:0 0 6px;font-size:10px;letter-spacing:.2em;color:var(--t);text-transform:uppercase}.box .big{font-size:15.5px;font-weight:800}.box p{margin:2px 0;color:var(--soft);line-height:1.45}.box p b{color:var(--ink);font-weight:600}
+/* member pass ticket */
+.pass{margin-top:16px;display:grid;grid-template-columns:1fr 150px;border-radius:20px;overflow:hidden;color:#fff;background:radial-gradient(90% 160% at 0% 0%,#1f8fae 0%,rgba(31,143,174,0) 60%),linear-gradient(120deg,#0b3a58,#062033);position:relative;box-shadow:0 10px 26px rgba(8,36,58,.25)}
+.pass:before,.pass:after{content:"";position:absolute;right:139px;width:22px;height:22px;border-radius:50%;background:#fff}.pass:before{top:-11px}.pass:after{bottom:-11px}
+.pm{padding:16px 20px;display:flex;gap:16px;align-items:center}.pm img{width:64px;height:64px;opacity:.95;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
+.pm .lab{font-size:10px;letter-spacing:.3em;color:var(--ice);font-weight:700}.pm .nm{font-size:30px;line-height:1;margin:3px 0 6px}.pm .row{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:#d6eef6}.pm .row b{display:block;color:#fff;font-size:13.5px;font-weight:700;margin-top:1px}
+.stub{border-left:2px dashed rgba(255,255,255,.35);padding:12px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:9.5px;color:#cdeff8}
+.stub .q{background:#fff;padding:6px;border-radius:10px}.stub .q svg{width:84px;height:84px;display:block}.stub b{font-size:22px;color:#fff;line-height:1}
+table{width:100%;border-collapse:collapse;margin-top:16px}th{color:var(--soft);font-size:10px;letter-spacing:.18em;text-transform:uppercase;padding:0 4px 8px;text-align:left;border-bottom:2px solid var(--ink)}th:last-child{text-align:right}
+td{padding:12px 4px;border-bottom:1px solid var(--line);vertical-align:top}.c{text-align:center;color:var(--soft)}.r{text-align:right;white-space:nowrap;font-weight:700}.inc{font-size:11px;color:var(--soft);margin-top:3px;font-weight:400}
+.sum{display:grid;grid-template-columns:1fr 300px;gap:20px;margin-top:14px;align-items:start}
+.words{border-left:4px solid var(--ice);padding:4px 0 4px 12px;color:var(--soft);line-height:1.55}.words b{color:var(--ink)}.hist{margin-top:8px;font-size:11px}
+.tot div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px dashed var(--line)}.neg{color:#067647}
+.grand{border:0!important;margin-top:8px;padding:12px 16px!important;border-radius:14px;color:#fff;background:linear-gradient(120deg,#0b3a58,#1f8fae);align-items:center}.grand span{font-size:12px;letter-spacing:.12em;font-weight:700;opacity:.9}.grand .D{font-size:34px;opacity:1;letter-spacing:.03em}
+.dueb{border:0!important;margin-top:7px;padding:9px 16px!important;border-radius:12px;background:#fff4d6;color:#8a5a00;font-weight:700}
+.foot{display:grid;grid-template-columns:1fr auto;gap:20px;padding:14px 30px 6px;align-items:end}
+.terms h4{margin:0 0 6px;font-size:10px;letter-spacing:.2em;color:var(--t);text-transform:uppercase}.terms ol{margin:0;padding-left:16px;color:var(--soft);font-size:10.6px;line-height:1.55}
+.rev{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff;font-size:10.5px;color:var(--soft);max-width:210px}.rev svg{width:70px;height:70px;flex:none}.rev b{display:block;color:var(--ink);font-size:12px}.rev .s{color:#f2a93b;letter-spacing:2px;font-size:12px}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:50px;padding:24px 30px 10px}.sign div{border-top:1.5px solid #8b98a5;padding-top:6px;font-size:10.8px;color:var(--soft);text-align:center}
+.bot{position:relative;overflow:hidden;color:#cdeff8;text-align:center;padding:12px 20px;font-size:11px;background:linear-gradient(120deg,#062033,#0b3a58 60%,#11618a)}.bot b{color:#fff}
+.void{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);font-size:96px;color:rgba(180,35,24,.18);border:9px solid rgba(180,35,24,.18);padding:4px 34px;border-radius:20px;pointer-events:none;z-index:5!important}
 /* small receipt printer (80 mm) */
-body.sm .pg{width:78mm;min-height:0;box-shadow:none}body.sm .hd{flex-direction:column;align-items:center;text-align:center;padding:14px 10px;gap:8px}body.sm .ttl{text-align:center}body.sm .brand{flex-direction:column;gap:6px}body.sm .brand img{width:46px;height:46px}body.sm .brand b{font-size:18px}
-body.sm .body{padding:12px 10px}body.sm .two,body.sm .sum,body.sm .foot{grid-template-columns:1fr}body.sm .mem{grid-template-columns:1fr 1fr}body.sm .mem div:nth-child(2){border-right:0}body.sm .mem div:nth-child(-n+2){border-bottom:1px solid var(--line)}
-body.sm .foot{padding:10px}body.sm .qr{width:auto}body.sm .sign{padding:18px 10px 6px;gap:16px}body.sm td,body.sm th{padding:7px 5px}body.sm .void{font-size:40px}body.sm table.mb th:nth-child(2),body.sm table.mb th:nth-child(3),body.sm table.mb td.c{display:none}body.sm .bar{position:static}
-@media print{body{background:#fff}.bar{display:none}.pg{margin:0;box-shadow:none}@page{margin:0}body.sm .pg{width:76mm}}
+body.sm .pg{width:78mm;min-height:0}body.sm .hd{padding:16px 12px}body.sm .hd .in{flex-direction:column;text-align:center}body.sm .brand{flex-direction:column;gap:8px}body.sm .logo{width:84px;height:84px;border-radius:20px}body.sm .brand h2{font-size:38px}body.sm .ttl{text-align:center}body.sm .ttl .D{font-size:32px}
+body.sm .body{padding:12px 10px}body.sm .two,body.sm .sum,body.sm .foot{grid-template-columns:1fr}body.sm .pass{grid-template-columns:1fr}body.sm .pass:before,body.sm .pass:after{display:none}body.sm .stub{border-left:0;border-top:2px dashed rgba(255,255,255,.35)}
+body.sm .pm{flex-direction:column;text-align:center;padding:14px 10px}body.sm .pm .row{justify-content:center}body.sm .foot{padding:10px}body.sm .rev{max-width:none}body.sm .sign{padding:18px 10px 6px;gap:14px}body.sm table.mb th:nth-child(2),body.sm table.mb td.c{display:none}body.sm .void{font-size:44px}body.sm .bar{position:static}body.sm .wm{width:70mm}
+@media print{body{background:#fff}.bar{display:none}.pg{margin:0;box-shadow:none}@page{margin:0}}
 </style></head><body>
 <div class="bar"><button id="bA" class="on" onclick="document.body.classList.remove('sm');this.classList.add('on');bS.classList.remove('on')">A4 bill</button><button id="bS" onclick="document.body.classList.add('sm');this.classList.add('on');bA.classList.remove('on')">Small printer</button><button onclick="print()">🖨 Print</button></div>
-<div class="pg">${p.void ? '<div class="void">CANCELLED</div>' : ""}
-<div class="hd"><div class="brand"><img src="../img/logo.png" alt=""><div><b>RHINO'S GYM</b><span>Strength · Muscle · Transformation</span></div></div>
-<div class="ttl"><h1>${pos ? "SALE RECEIPT" : "INVOICE"}</h1><div class="no">No. ${esc(p.no)}</div><div>Date: ${fmt(p.date)}</div><span class="st">${status[0]}</span></div></div>
+<div class="pg"><img class="wm" src="../img/logo.png" alt="">${p.void ? '<div class="void D">CANCELLED</div>' : ""}
+<div class="hd"><svg class="waves" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#7fdcf2" stop-opacity="0"/><stop offset=".5" stop-color="#bff1fb" stop-opacity=".9"/><stop offset="1" stop-color="#7fdcf2" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 150 C 160 100, 300 190, 460 130 S 700 80, 800 120" stroke="url(#g1)" stroke-width="3" fill="none"/><path d="M0 165 C 180 125, 320 200, 480 150 S 690 105, 800 140" stroke="url(#g1)" stroke-width="1.2" fill="none" opacity=".7"/>
+<path d="M0 60 C 200 20, 380 100, 560 50 S 760 20, 800 40" stroke="url(#g1)" stroke-width="1.6" fill="none" opacity=".45"/><line x1="96" y1="0" x2="104" y2="200" stroke="#bff1fb" stroke-opacity=".18"/><line x1="700" y1="0" x2="694" y2="200" stroke="#bff1fb" stroke-opacity=".18"/></svg>
+<div class="in"><div class="brand"><div class="logo"><img src="../img/logo.png" alt="Rhino's Gym"></div><div><h2 class="D">RHINO'S <span>GYM</span></h2><small>STRENGTH · MUSCLE · TRANSFORMATION</small><em>★ D-Block, Ranjit Avenue, Amritsar</em></div></div>
+<div class="ttl"><div class="D">${pos ? "SALE RECEIPT" : "INVOICE"}</div><div class="no">No. ${esc(p.no)}</div><div class="dt">${fmt(p.date)}</div><span class="st">${status[0]}</span></div></div></div>
+<div class="stripe"></div>
 <div class="body"><div class="two">
-<div class="box"><h4>From</h4><div class="big">${esc(G.legal)}</div><p>${esc(G.address)}</p><p><b>GSTIN:</b> ${esc(G.gstin)}</p><p>📞 ${esc(G.phone)}${G.phone2 ? " · " + esc(G.phone2) : ""}</p><p>✉ ${esc(G.email)} · 🌐 ${esc(G.web)}</p></div>
-<div class="box"><h4>Bill to</h4><div class="big">${esc(p.memberId ? m.name : p.walkin || "Walk-in customer")}</div>${p.memberId ? `<p><b>Member ID:</b> ${esc(m.code || "")}</p><p><b>Phone:</b> ${esc(m.phone || "")}</p>${m.address ? `<p><b>Address:</b> ${esc(m.address)}</p>` : ""}` : ""}</div></div>
-${pos || due ? "" : `<div class="mem"><div><small>Start date</small><b>${fmt(p.from)}</b></div><div><small>End date</small><b>${fmt(p.to)}</b></div><div><small>Duration</small><b>${days} days</b></div><div><small>Billed by</small><b>${esc(staffName(p.by))}</b></div></div>`}
-<table class="${pos ? "" : "mb"}"><thead><tr><th>${pos ? "Item" : "Description"}</th><th class="c">${pos ? "Qty" : due ? "" : "From"}</th><th class="c">${pos ? "Rate" : due ? "" : "To"}</th><th>Amount</th></tr></thead><tbody>${item}</tbody></table>
-<div class="sum"><div class="words">Amount paid in words:<br><b>Rupees ${inWords(p.amount)} Only</b><br><br>Payment mode: <b>${esc(p.mode)}</b>${p.note && !/^Imported/.test(p.note) ? `<br>Note: ${esc(p.note)}` : ""}${pos || due ? `<br>Billed by: <b>${esc(staffName(p.by))}</b>` : ""}
-${later.length ? `<div class="hist">Balance received: ${later.map(x => `${fmt(x.date)} ${inr(x.amount)} (${esc(x.mode)}, ${esc(x.no)})`).join(" · ")}</div>` : ""}</div>
+<div class="box"><h4>From</h4><div class="big">${esc(G.legal)}</div><p>${esc(G.address)}</p><p><b>GSTIN</b> ${esc(G.gstin)}</p><p>📞 ${esc(G.phone)}${G.phone2 ? " · " + esc(G.phone2) : ""}</p><p>✉ ${esc(G.email)}</p><p>🌐 ${esc(G.web)}</p></div>
+<div class="box"><h4>Billed to</h4><div class="big">${esc(p.memberId ? m.name : p.walkin || "Walk-in customer")}</div>${p.memberId ? `<p><b>Member ID</b> ${esc(m.code || "")}</p><p><b>Phone</b> ${esc(m.phone || "")}</p>${m.address ? `<p><b>Address</b> ${esc(m.address)}</p>` : ""}` : ""}<p><b>Billed by</b> ${esc(staffName(p.by))}</p><p><b>Payment</b> ${esc(p.mode)}</p></div></div>
+${mem && p.memberId ? `<div class="pass"><div class="pm"><img src="../img/logo.png" alt=""><div><div class="lab">MEMBER PASS</div><div class="nm D">${esc(m.name)}</div><div class="row"><span>Plan<b>${esc(PL)}</b></span><span>Valid from<b>${fmt(p.from)}</b></span><span>Valid till<b>${fmt(p.to)}</b></span><span>Duration<b>${days} days</b></span></div></div></div>
+<div class="stub">${qrMem ? `<div class="q">${qrMem}</div>` : ""}<span>MEMBER ID</span><b class="D">${esc(m.code || "")}</b><span>Scan at the desk to check in</span></div></div>` : ""}
+<table class="${pos ? "" : "mb"}"><thead><tr><th>${pos ? "Item" : "Description"}</th><th class="c">${pos ? "Qty × rate" : due ? "" : "Period"}</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
+<div class="sum"><div class="words">Amount paid in words<br><b>Rupees ${inWords(p.amount)} Only</b>${p.note && !/^Imported/.test(p.note) ? `<br>Note: ${esc(p.note)}` : ""}
+${later.length ? `<div class="hist">Balance received: ${later.map(x => `${fmt(x.date)} · ${inr(x.amount)} (${esc(x.mode)}, ${esc(x.no)})`).join(" · ")}</div>` : ""}</div>
 <div class="tot">${pos || due ? "" : `<div><span>Package fees</span><b>${inr(list)}</b></div>${other ? `<div><span>Other charges</span><b>${inr(other)}</b></div>` : ""}${disc ? `<div><span>Discount${p.discReason ? ` <small>(${esc(p.discReason)})</small>` : ""}</span><b class="neg">− ${inr(disc)}</b></div>` : ""}<div><span>Total (incl. GST)</span><b>${inr(total)}</b></div>`}
-<div class="grand"><span>Paid · ${esc(p.mode)}</span><span>${inr(p.amount)}</span></div>${left > 0 && !p.void ? `<div class="dueb"><span>Balance due</span><span>${inr(left)}${p.dueBy ? ` by ${fmt(p.dueBy)}` : ""}</span></div>` : ""}</div></div></div>
-<div class="foot"><div class="terms"><h4>Terms & conditions</h4><ol>${G.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>${qr ? `<div class="qr">${qr}Loved training here?<br><b>Scan & rate us on Google</b></div>` : ""}</div>
-<div class="sign"><div>Member's signature</div><div>For ${esc(G.legal)}<br>Authorised signatory</div></div>
-<div class="thanks">Thank you for training with <b>Rhino's Gym</b> 💪 · This is a computer-generated bill.</div></div>
-<script>onload=()=>setTimeout(()=>print(),500)<\/script></body></html>`;
+<div class="grand"><span>PAID · ${esc(String(p.mode).toUpperCase())}</span><span class="D">${inr(p.amount)}</span></div>${left > 0 && !p.void ? `<div class="dueb"><span>Balance due</span><span>${inr(left)}${p.dueBy ? ` · by ${fmt(p.dueBy)}` : ""}</span></div>` : ""}</div></div></div>
+<div class="foot"><div class="terms"><h4>Terms & conditions</h4><ol>${G.terms.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>${qrRev ? `<div class="rev">${qrRev}<div><span class="s">★★★★★</span><b>Enjoying Rhino's?</b>Scan & rate us on Google</div></div>` : ""}</div>
+<div class="sign"><div>Member's signature</div><div>For ${esc(G.legal)} · Authorised signatory</div></div>
+<div class="bot">Train hard. Stay strong. 💪 &nbsp;·&nbsp; <b>Thank you for choosing Rhino's Gym</b> &nbsp;·&nbsp; Computer-generated bill</div></div>
+<script>onload=()=>{(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),300))}<\/script></body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
   log("Receipt printed", `${p.no} · ${m.name || p.walkin || ""}`); save(); }
 function receiptSheet(id, fresh){
